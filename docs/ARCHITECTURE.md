@@ -196,6 +196,12 @@ export function createGameView(state: GameState, content: GameContent): GameView
 
 `GameEvent` is a discriminated union covering command rejection, tower builds, upgrades, spawns, attacks, damage, enemy destruction, leaks, wave transitions, victory, and defeat. Events are observability output and render-effect input; consumers cannot feed them back into rules.
 
+The simulation also exposes pure command-capability queries. Economy and lifecycle systems
+consume the same queries that selectors project into immutable `GameView` action read models.
+Each capability reports `enabled` plus the canonical `CommandRejectionReason`; Build and
+Upgrade views additionally expose their authoritative Cost, Affordable, and maximum-level
+metadata. Presentation translates causes into text but does not re-evaluate gameplay rules.
+
 The application exposes:
 
 ```ts
@@ -207,6 +213,10 @@ export interface GameApp {
 ```
 
 Selection and hover are application/presentation state, not simulation state.
+`ApplicationSnapshot` also carries app-owned capabilities for selection, ordinary intents,
+Pause, Resume, and Restart Game. This composition layers Pause over simulation capabilities
+without adding Pause to Game Status, and the runtime/controller consume the same app capability
+results exposed to presentation.
 
 ## 6. Content model
 

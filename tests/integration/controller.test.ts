@@ -62,4 +62,112 @@ describe("GameController", () => {
     expect(controller.getSnapshot().game.towers[0]?.level).toBe(2);
     expect(listener).toHaveBeenCalled();
   });
+
+  it("schedules Start Next Wave at an intermission boundary and starts the wave on the following tick", () => {
+    const initialState = createGame(gameContent);
+    const observedStepGame = vi.fn(stepGame);
+    const controller = new GameController({
+      content: gameContent,
+      simulation: {
+        createGame: () => ({
+          ...initialState,
+          status: "intermission",
+          currentWaveIndex: 1,
+          wave: {
+            elapsedTicks: 0,
+            nextEntryIndex: 0,
+            intermissionTicksRemaining: 10,
+          },
+        }),
+        createGameView,
+        stepGame: observedStepGame,
+      },
+      timeSource: new FakeTimeSource(),
+      scheduler: new FakeFrameScheduler(),
+    });
+
+    controller.dispatch({ type: "startNextWave" });
+    controller.advanceTicks(1);
+
+    expect(observedStepGame).toHaveBeenLastCalledWith(
+      expect.anything(),
+      [
+        {
+          tick: 0,
+          sequence: 0,
+          command: { type: "startNextWave" },
+        },
+      ],
+      gameContent,
+    );
+    expect(controller.getSnapshot().game.status).toBe("intermission");
+
+    controller.advanceTicks(1);
+    expect(controller.getSnapshot().game.status).toBe("defense");
+  });
+
+  it("keeps terminal games immutable through ordinary intents while allowing Restart Game", () => {
+    const terminalState = {
+      ...createGame(gameContent),
+      status: "victory" as const,
+    };
+    let createGameCalls = 0;
+    const observedStepGame = vi.fn(stepGame);
+    const controller = new GameController({
+      content: gameContent,
+      simulation: {
+        createGame: () => {
+          createGameCalls += 1;
+          return createGameCalls === 1 ? terminalState : createGame(gameContent);
+        },
+        createGameView,
+        stepGame: observedStepGame,
+      },
+      timeSource: new FakeTimeSource(),
+      scheduler: new FakeFrameScheduler(),
+    });
+
+    controller.dispatch({ type: "selectBuildPad", padId: "B1" });
+    controller.dispatch({
+      type: "buildTower",
+      padId: "B1",
+      towerTypeId: "bolt",
+    });
+    controller.dispatch({ type: "startWave" });
+
+    expect(controller.advanceTicks(1)).toBe(0);
+    expect(controller.getSnapshot().selectedBuildPadId).toBeNull();
+    expect(observedStepGame).not.toHaveBeenCalled();
+
+    controller.dispatch({ type: "restartGame" });
+    expect(controller.getSnapshot()).toMatchObject({
+      game: { status: "preparation", tick: 0 },
+      pauseStatus: "active",
+      selectedBuildPadId: null,
+    });
+  });
+
+  it("publishes app-owned Pause capabilities and enforces the same selection gate", () => {
+    const controller = createController();
+
+    controller.dispatch({ type: "startWave" });
+    controller.advanceTicks(1);
+    controller.dispatch({ type: "pause" });
+
+    const pausedSnapshot = controller.getSnapshot();
+    expect(pausedSnapshot.pauseStatus).toBe("paused");
+    expect(pausedSnapshot.actionCapabilities.selectBuildPad).toEqual({
+      enabled: false,
+      unavailableCause: { type: "paused" },
+      disabledReason: "Unavailable during Pause",
+    });
+    expect(pausedSnapshot.actionCapabilities.resume).toEqual({
+      enabled: true,
+      unavailableCause: null,
+      disabledReason: null,
+    });
+
+    controller.dispatch({ type: "selectBuildPad", padId: "B2" });
+    expect(controller.getSnapshot().selectedBuildPadId).toBeNull();
+  });
 });

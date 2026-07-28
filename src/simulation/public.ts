@@ -4,6 +4,11 @@ import type { GameEvent } from "./events.ts";
 import type { GameState, GameView } from "./types.ts";
 
 export { createGame } from "./createGame.ts";
+export {
+  getBuildTowerCapability,
+  getLifecycleCommandCapability,
+  getUpgradeTowerCapability,
+} from "./capabilities.ts";
 export { createGameView } from "./selectors.ts";
 export { stepGame } from "./stepGame.ts";
 
@@ -28,6 +33,12 @@ export interface SimulationApi {
   readonly createGameView: CreateGameView;
 }
 
+export type {
+  BuildTowerCapability,
+  CommandCapability,
+  LifecycleCommand,
+  UpgradeTowerCapability,
+} from "./capabilities.ts";
 export type {
   BuildPadId,
   Currency,
@@ -54,6 +65,7 @@ export type {
 export type { GameEvent } from "./events.ts";
 export type {
   BuildPadView,
+  BuildTowerOptionView,
   EnemyId,
   EnemyState,
   EnemyView,
@@ -64,5 +76,7 @@ export type {
   TowerId,
   TowerState,
   TowerView,
+  UpgradeTowerView,
+  WaveActionView,
   WaveRuntimeState,
 } from "./types.ts";

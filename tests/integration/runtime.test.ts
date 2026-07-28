@@ -103,6 +103,24 @@ describe("GameRuntime", () => {
     );
   });
 
+  it("forwards unavailable Start Next Wave commands for simulation rejection", () => {
+    const { runtime } = createRuntime();
+
+    expect(runtime.enqueueCommand({ type: "startNextWave" })).toBe(true);
+    runtime.advanceTicks(1);
+
+    expect(runtime.getRecentEvents()).toContainEqual(
+      expect.objectContaining({
+        type: "commandRejected",
+        command: { type: "startNextWave" },
+        reason: {
+          type: "gameStatusDoesNotAllowCommand",
+          status: "preparation",
+        },
+      }),
+    );
+  });
+
   it("pauses only active gameplay, stops scheduling, and never catches up paused time", () => {
     const timeSource = new FakeTimeSource();
     const scheduler = new FakeFrameScheduler();
@@ -191,5 +209,36 @@ describe("GameRuntime", () => {
     expect(runtime.getRecentEvents()).toContainEqual(
       expect.objectContaining({ type: "commandRejected", sequence: 1 }),
     );
+  });
+
+  it("rejects ordinary commands after a terminal outcome while still allowing restart", () => {
+    const timeSource = new FakeTimeSource();
+    const scheduler = new FakeFrameScheduler();
+    const terminalState = {
+      ...createGame(gameContent),
+      status: "victory" as const,
+    };
+    let createGameCalls = 0;
+    const observedStepGame = vi.fn(stepGame);
+    const runtime = new GameRuntime({
+      content: gameContent,
+      simulation: {
+        createGame: () => {
+          createGameCalls += 1;
+          return createGameCalls === 1 ? terminalState : createGame(gameContent);
+        },
+        stepGame: observedStepGame,
+      },
+      timeSource,
+      scheduler,
+    });
+
+    expect(runtime.enqueueCommand({ type: "startWave" })).toBe(false);
+    expect(runtime.advanceTicks(1)).toBe(0);
+    expect(observedStepGame).not.toHaveBeenCalled();
+
+    runtime.restart();
+    expect(runtime.getState()).toEqual(createGame(gameContent));
+    expect(runtime.getPauseStatus()).toBe("active");
   });
 });

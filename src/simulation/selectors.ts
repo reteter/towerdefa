@@ -1,4 +1,10 @@
 import type { GameContent, Point, TowerLevelDefinition } from "../content/schema.ts";
+import {
+  getBuildTowerCapability,
+  getLifecycleCommandCapability,
+  getUpgradeTowerCapability,
+  type CommandCapability,
+} from "./capabilities.ts";
 import { fixedUnitsToPixels, getPositionAtPathProgress, type FixedPoint } from "./geometry.ts";
 import { getPendingEnemyCount } from "./systems/waves.ts";
 import type {
@@ -9,6 +15,7 @@ import type {
   GameView,
   TowerState,
   TowerView,
+  WaveActionView,
 } from "./types.ts";
 
 const requireTowerDefinition = (tower: TowerState, content: GameContent) => {
@@ -36,9 +43,20 @@ const requireTowerLevel = (
   return level;
 };
 
-const createTowerView = (tower: TowerState, content: GameContent): TowerView => {
+const createCapabilityView = (capability: CommandCapability): CommandCapability =>
+  Object.freeze({
+    enabled: capability.enabled,
+    rejectionReason: capability.rejectionReason,
+  } as CommandCapability);
+
+const createTowerView = (tower: TowerState, state: GameState, content: GameContent): TowerView => {
   const definition = requireTowerDefinition(tower, content);
   const level = requireTowerLevel(tower, definition.levels);
+  const upgrade = getUpgradeTowerCapability(
+    state,
+    { type: "upgradeTower", towerId: tower.id },
+    content,
+  );
 
   return Object.freeze({
     id: tower.id,
@@ -52,6 +70,12 @@ const createTowerView = (tower: TowerState, content: GameContent): TowerView => 
     rangePixels: level.rangePixels,
     splashRadiusPixels: level.splashRadiusPixels,
     nextAttackTick: tower.nextAttackTick,
+    upgrade: Object.freeze({
+      upgradeCost: upgrade.upgradeCost,
+      affordable: upgrade.affordable,
+      maximumLevel: upgrade.maximumLevel ?? false,
+      capability: createCapabilityView(upgrade),
+    }),
   });
 };
 
@@ -90,20 +114,48 @@ export const createGameView = (state: GameState, content: GameContent): GameView
     Object.values(state.towers).map((tower) => [tower.padId, tower] as const),
   );
   const buildPads = Object.freeze(
-    content.map.buildPads.map((pad): BuildPadView =>
-      Object.freeze({
+    content.map.buildPads.map((pad): BuildPadView => {
+      const towerId = towersByPadId.get(pad.id)?.id ?? null;
+      const buildOptions =
+        towerId === null
+          ? Object.freeze(
+              Object.values(content.towers)
+                .sort((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0))
+                .map((towerDefinition) => {
+                  const capability = getBuildTowerCapability(
+                    state,
+                    {
+                      type: "buildTower",
+                      padId: pad.id,
+                      towerTypeId: towerDefinition.id,
+                    },
+                    content,
+                  );
+
+                  return Object.freeze({
+                    towerTypeId: towerDefinition.id,
+                    buildCost: towerDefinition.buildCost,
+                    affordable: capability.affordable ?? false,
+                    capability: createCapabilityView(capability),
+                  });
+                }),
+            )
+          : Object.freeze([]);
+
+      return Object.freeze({
         id: pad.id,
         xPixels: pad.xPixels,
         yPixels: pad.yPixels,
-        towerId: towersByPadId.get(pad.id)?.id ?? null,
-      }),
-    ),
+        towerId,
+        buildOptions,
+      });
+    }),
   );
   const towers = Object.freeze(
     content.map.buildPads.flatMap((pad) => {
       const tower = towersByPadId.get(pad.id);
 
-      return tower === undefined ? [] : [createTowerView(tower, content)];
+      return tower === undefined ? [] : [createTowerView(tower, state, content)];
     }),
   );
   const enemies = Object.freeze(
@@ -111,6 +163,23 @@ export const createGameView = (state: GameState, content: GameContent): GameView
       .sort((left, right) => left.id - right.id)
       .map((enemy) => createEnemyView(enemy, content)),
   );
+  const startWaveCapability = getLifecycleCommandCapability(state, { type: "startWave" });
+  const startNextWaveCapability = getLifecycleCommandCapability(state, {
+    type: "startNextWave",
+  });
+  let waveAction: WaveActionView | null = null;
+
+  if (startWaveCapability.enabled) {
+    waveAction = Object.freeze({
+      type: "startWave",
+      capability: createCapabilityView(startWaveCapability),
+    });
+  } else if (startNextWaveCapability.enabled) {
+    waveAction = Object.freeze({
+      type: "startNextWave",
+      capability: createCapabilityView(startNextWaveCapability),
+    });
+  }
 
   return Object.freeze({
     tick: state.tick,
@@ -126,5 +195,6 @@ export const createGameView = (state: GameState, content: GameContent): GameView
     buildPads,
     towers,
     enemies,
+    waveAction,
   });
 };

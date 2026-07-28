@@ -1,6 +1,12 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 
-import type { AppIntent, ApplicationSnapshot, GameApp, PauseStatus } from "../../src/app/ports.ts";
+import {
+  createApplicationActionCapabilities,
+  type AppIntent,
+  type ApplicationSnapshot,
+  type GameApp,
+  type PauseStatus,
+} from "../../src/app/ports.ts";
 
 const intentKinds = {
   selectBuildPad: true,
@@ -52,4 +58,82 @@ describe("application public ports", () => {
     expect(Object.keys(pauseStatuses)).toEqual(["active", "paused"]);
     expect(invalidPauseStatus).toBe("preparation");
   });
+
+  it.each([
+    {
+      status: "preparation" as const,
+      pauseStatus: "active" as const,
+      ordinaryEnabled: true,
+      selectionReason: null,
+      pauseEnabled: false,
+      pauseReason: "Available during Defense or Intermission",
+      resumeEnabled: false,
+    },
+    {
+      status: "defense" as const,
+      pauseStatus: "active" as const,
+      ordinaryEnabled: true,
+      selectionReason: null,
+      pauseEnabled: true,
+      pauseReason: null,
+      resumeEnabled: false,
+    },
+    {
+      status: "intermission" as const,
+      pauseStatus: "paused" as const,
+      ordinaryEnabled: false,
+      selectionReason: "Unavailable during Pause",
+      pauseEnabled: false,
+      pauseReason: "Unavailable during Pause",
+      resumeEnabled: true,
+    },
+    {
+      status: "victory" as const,
+      pauseStatus: "active" as const,
+      ordinaryEnabled: false,
+      selectionReason: "Unavailable after Victory",
+      pauseEnabled: false,
+      pauseReason: "Unavailable after Victory",
+      resumeEnabled: false,
+    },
+    {
+      status: "defeat" as const,
+      pauseStatus: "active" as const,
+      ordinaryEnabled: false,
+      selectionReason: "Unavailable after Defeat",
+      pauseEnabled: false,
+      pauseReason: "Unavailable after Defeat",
+      resumeEnabled: false,
+    },
+  ])(
+    "composes canonical app capabilities for $status while $pauseStatus",
+    ({
+      status,
+      pauseStatus,
+      ordinaryEnabled,
+      selectionReason,
+      pauseEnabled,
+      pauseReason,
+      resumeEnabled,
+    }) => {
+      const capabilities = createApplicationActionCapabilities(status, pauseStatus);
+
+      expect(capabilities.ordinaryIntent.enabled).toBe(ordinaryEnabled);
+      expect(capabilities.selectBuildPad).toMatchObject({
+        enabled: ordinaryEnabled,
+        disabledReason: selectionReason,
+      });
+      expect(capabilities.pause).toMatchObject({
+        enabled: pauseEnabled,
+        disabledReason: pauseReason,
+      });
+      expect(capabilities.resume.enabled).toBe(resumeEnabled);
+      expect(capabilities.restartGame).toMatchObject({
+        enabled: true,
+        unavailableCause: null,
+        disabledReason: null,
+      });
+      expect(Object.isFrozen(capabilities)).toBe(true);
+    },
+  );
 });

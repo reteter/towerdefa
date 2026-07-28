@@ -8,7 +8,11 @@ import type {
   ScheduledCommand,
   StepGame,
 } from "../simulation/public.ts";
-import type { PauseStatus, Unsubscribe } from "./ports.ts";
+import {
+  createApplicationActionCapabilities,
+  type PauseStatus,
+  type Unsubscribe,
+} from "./ports.ts";
 
 export interface RuntimeSimulationAdapter {
   readonly createGame: CreateGame;
@@ -91,7 +95,7 @@ export class GameRuntime {
   }
 
   enqueueCommand(command: GameCommand): boolean {
-    if (this.pauseStatus === "paused" || this.isTerminal()) {
+    if (!this.getActionCapabilities().ordinaryIntent.enabled) {
       return false;
     }
 
@@ -128,10 +132,7 @@ export class GameRuntime {
   }
 
   pause(): boolean {
-    if (
-      this.pauseStatus === "paused" ||
-      (this.state.status !== "defense" && this.state.status !== "intermission")
-    ) {
+    if (!this.getActionCapabilities().pause.enabled) {
       return false;
     }
 
@@ -143,7 +144,7 @@ export class GameRuntime {
   }
 
   resume(): boolean {
-    if (this.pauseStatus !== "paused" || this.isTerminal()) {
+    if (!this.getActionCapabilities().resume.enabled) {
       return false;
     }
 
@@ -199,6 +200,10 @@ export class GameRuntime {
 
   private isTerminal(): boolean {
     return this.state.status === "victory" || this.state.status === "defeat";
+  }
+
+  private getActionCapabilities() {
+    return createApplicationActionCapabilities(this.state.status, this.pauseStatus);
   }
 
   private notifyListeners(): void {
