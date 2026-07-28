@@ -5,6 +5,9 @@ import {
   buildEnemyState,
   buildGameContent,
   buildGameState,
+  buildMapDefinition,
+  buildTowerDefinition,
+  buildTowerLevel,
   buildWaveDefinition,
   buildWaveEntry,
   FIXTURE_IDS,
@@ -17,9 +20,59 @@ const command = (
   value: ScenarioDefinition["commands"][number]["command"],
 ): ScenarioDefinition["commands"][number] => ({ tick, sequence, command: value });
 
+const buildUpgradeBoundaryContent = (): GameContent => {
+  const base = buildGameContent();
+  const map = buildMapDefinition();
+  const bolt = buildTowerDefinition(FIXTURE_IDS.towerTypes.bolt, {
+    levels: [
+      buildTowerLevel({
+        damage: 5,
+        attackIntervalTicks: 10,
+        rangePixels: 5,
+      }),
+      buildTowerLevel({
+        level: 2,
+        upgradeCostFromPreviousLevel: 20,
+        damage: 15,
+        attackIntervalTicks: 3,
+        rangePixels: 15,
+      }),
+      buildTowerLevel({
+        level: 3,
+        upgradeCostFromPreviousLevel: 30,
+        damage: 20,
+        attackIntervalTicks: 2,
+        rangePixels: 20,
+      }),
+    ],
+  });
+
+  return buildGameContent({
+    map: {
+      ...map,
+      buildPads: map.buildPads.map((pad) =>
+        pad.id === "B1" ? { ...pad, xPixels: 0, yPixels: 0 } : pad,
+      ),
+    },
+    towers: {
+      ...base.towers,
+      [bolt.id]: bolt,
+    },
+    enemies: {
+      ...base.enemies,
+      [FIXTURE_IDS.enemyTypes.grunt]: {
+        ...base.enemies[FIXTURE_IDS.enemyTypes.grunt]!,
+        maxHealth: 50,
+      },
+    },
+  });
+};
+
 describe("deterministic scenario boundaries", () => {
   it("audits the economy ledger for rewards, valid spending, and atomic rejections", () => {
-    const content = buildGameContent();
+    const content = buildGameContent({
+      economy: { startingCurrency: 100, startingBaseHealth: 10 },
+    });
     const result = runScenario({
       content,
       commands: [
@@ -27,31 +80,66 @@ describe("deterministic scenario boundaries", () => {
         command(0, 2, { type: "buildTower", padId: "B1", towerTypeId: "cannon" }),
         command(0, 3, { type: "startWave" }),
         command(1, 4, { type: "upgradeTower", towerId: 1 }),
-        command(1, 5, { type: "buildTower", padId: "B2", towerTypeId: "missing" }),
+        command(1, 5, { type: "buildTower", padId: "B2", towerTypeId: "cannon" }),
+        command(1, 6, { type: "buildTower", padId: "B2", towerTypeId: "missing" }),
       ],
       maximumTicks: 20,
+      checkpointTicks: [2],
     });
 
     expect(result.economyLedger).toEqual([
-      expect.objectContaining({ type: "towerBuilt", currencyAfter: 450 }),
-      expect.objectContaining({
+      {
+        type: "towerBuilt",
+        tick: 0,
+        towerId: 1,
+        padId: "B1",
+        towerTypeId: "bolt",
+        currencyAfter: 50,
+      },
+      {
         type: "commandRejected",
+        tick: 0,
+        sequence: 2,
+        command: { type: "buildTower", padId: "B1", towerTypeId: "cannon" },
         reason: { type: "buildPadOccupied", padId: "B1" },
-      }),
-      expect.objectContaining({
+      },
+      {
         type: "towerUpgraded",
+        tick: 1,
         towerId: 1,
         fromLevel: 1,
         toLevel: 2,
-        currencyAfter: 430,
-      }),
-      expect.objectContaining({
+        currencyAfter: 30,
+      },
+      {
         type: "commandRejected",
+        tick: 1,
+        sequence: 5,
+        command: { type: "buildTower", padId: "B2", towerTypeId: "cannon" },
+        reason: {
+          type: "insufficientCurrency",
+          requiredCurrency: 70,
+          availableCurrency: 30,
+        },
+      },
+      {
+        type: "commandRejected",
+        tick: 1,
+        sequence: 6,
+        command: { type: "buildTower", padId: "B2", towerTypeId: "missing" },
         reason: { type: "towerTypeNotFound", towerTypeId: "missing" },
-      }),
-      expect.objectContaining({ type: "enemyDestroyed", reward: 5, currencyAfter: 435 }),
+      },
+      {
+        type: "enemyDestroyed",
+        tick: 10,
+        enemyId: 2,
+        towerId: 1,
+        reward: 5,
+        currencyAfter: 35,
+      },
     ]);
-    expect(result.finalState.currency).toBe(435);
+    expect(result.checkpoints[0]?.state.currency).toBe(30);
+    expect(result.finalState.currency).toBe(35);
   });
 
   it("selects the earlier Spawn when Frontmost Enemies have equal Path Progress", () => {
@@ -80,7 +168,7 @@ describe("deterministic scenario boundaries", () => {
   });
 
   it("applies complete upgraded stats while preserving an already scheduled cooldown", () => {
-    const content = buildGameContent();
+    const content = buildUpgradeBoundaryContent();
     const result = runScenario({
       content,
       commands: [
@@ -88,18 +176,47 @@ describe("deterministic scenario boundaries", () => {
         command(0, 2, { type: "startWave" }),
         command(1, 3, { type: "upgradeTower", towerId: 1 }),
       ],
-      maximumTicks: 2,
+      maximumTicks: 14,
+      checkpointTicks: [1, 2, 11, 14],
+    });
+    const withoutUpgrade = runScenario({
+      content,
+      commands: [
+        command(0, 1, { type: "buildTower", padId: "B1", towerTypeId: "bolt" }),
+        command(0, 2, { type: "startWave" }),
+      ],
+      maximumTicks: 14,
     });
     const tower = createGameView(result.finalState, content).towers[0]!;
+    const attackTicks = result.eventLedger
+      .filter((event) => event.type === "towerAttacked")
+      .map((event) => event.tick);
+    const damage = result.eventLedger
+      .filter((event) => event.type === "enemyDamaged")
+      .map((event) => event.damageApplied);
+    const healthAfterDamage = result.eventLedger
+      .filter((event) => event.type === "enemyDamaged")
+      .map((event) => event.healthAfter);
 
     expect(tower).toMatchObject({
       id: 1,
       level: 2,
       damage: 15,
-      attackIntervalTicks: 10,
-      rangePixels: 100,
-      nextAttackTick: 10,
+      attackIntervalTicks: 3,
+      rangePixels: 15,
+      nextAttackTick: 16,
     });
+    expect(attackTicks).toEqual([0, 10, 13]);
+    expect(damage).toEqual([5, 15, 15]);
+    expect(healthAfterDamage).toEqual([45, 30, 15]);
+    expect(result.checkpoints.map(({ state }) => state.towers[1]?.nextAttackTick)).toEqual([
+      10, 10, 13, 16,
+    ]);
+    expect(
+      withoutUpgrade.eventLedger
+        .filter((event) => event.type === "towerAttacked")
+        .map((event) => event.tick),
+    ).toEqual([0]);
   });
 
   it("does not reach Victory until the final Wave's Active Enemy has resolved", () => {
