@@ -1,0 +1,45 @@
+{
+  "name": "deterministic-tower-defense",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "config": {
+    "playwright_browsers_path": "0"
+  },
+  "engines": {
+    "node": ">=22.12.0",
+    "npm": ">=10"
+  },
+  "scripts": {
+    "dev": "vite",
+    "postinstall": "playwright install chromium",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc --build",
+    "lint": "eslint .",
+    "validate:content": "vitest run tests/content",
+    "test:unit": "vitest run --passWithNoTests tests/unit",
+    "test:simulation": "vitest run tests/simulation",
+    "test:integration": "vitest run --passWithNoTests tests/integration",
+    "test:coverage": "vitest run --coverage --passWithNoTests",
+    "build": "vite build --mode production",
+    "build:test": "vite build --mode test",
+    "preview": "vite preview --mode production",
+    "preview:test": "vite preview --mode test",
+    "test:browser": "npm run build:test && playwright test --project=chromium",
+    "validate": "npm run format:check && npm run typecheck && npm run lint && npm run validate:content && npm run test:unit && npm run test:simulation && npm run test:integration && npm run test:coverage && npm run build && npm run test:browser"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.62.0",
+    "@types/node": "26.1.2",
+    "@vitest/coverage-v8": "4.1.10",
+    "eslint": "10.8.0",
+    "globals": "17.8.0",
+    "prettier": "3.9.6",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.65.0",
+    "vite": "8.1.5",
+    "vitest": "4.1.10"
+  }
+}
