@@ -155,8 +155,8 @@ describe("createGameView", () => {
     expect(
       view.towers.map(({ id, padId, damage, rangePixels }) => ({ id, padId, damage, rangePixels })),
     ).toEqual([
-      { id: 1, padId: "B2", damage: 28, rangePixels: 175 },
-      { id: 3, padId: "B5", damage: 50, rangePixels: 145 },
+      { id: 1, padId: "B2", damage: 55, rangePixels: 240 },
+      { id: 3, padId: "B5", damage: 85, rangePixels: 220 },
     ]);
     expect(view.enemies.map(({ id, pathProgressUnits }) => ({ id, pathProgressUnits }))).toEqual([
       { id: 2, pathProgressUnits: 60 },
