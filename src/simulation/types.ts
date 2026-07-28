@@ -13,6 +13,7 @@ import type {
   TowerLevel,
   TowerTypeId,
 } from "../content/schema.ts";
+import type { CommandCapability } from "./capabilities.ts";
 
 export type EntityId = number;
 export type TowerId = EntityId;
@@ -59,6 +60,21 @@ export interface BuildPadView {
   readonly xPixels: LogicalPixel;
   readonly yPixels: LogicalPixel;
   readonly towerId: TowerId | null;
+  readonly buildOptions: readonly BuildTowerOptionView[];
+}
+
+export interface BuildTowerOptionView {
+  readonly towerTypeId: TowerTypeId;
+  readonly buildCost: Currency;
+  readonly affordable: boolean;
+  readonly capability: CommandCapability;
+}
+
+export interface UpgradeTowerView {
+  readonly upgradeCost: Currency | null;
+  readonly affordable: boolean | null;
+  readonly maximumLevel: boolean;
+  readonly capability: CommandCapability;
 }
 
 export interface TowerView {
@@ -73,6 +89,7 @@ export interface TowerView {
   readonly rangePixels: LogicalPixel;
   readonly splashRadiusPixels: LogicalPixel | null;
   readonly nextAttackTick: Tick;
+  readonly upgrade: UpgradeTowerView;
 }
 
 export interface EnemyView {
@@ -99,4 +116,10 @@ export interface GameView {
   readonly buildPads: readonly BuildPadView[];
   readonly towers: readonly TowerView[];
   readonly enemies: readonly EnemyView[];
+  readonly waveAction: WaveActionView | null;
+}
+
+export interface WaveActionView {
+  readonly type: "startWave" | "startNextWave";
+  readonly capability: CommandCapability;
 }

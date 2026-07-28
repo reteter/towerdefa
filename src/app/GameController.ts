@@ -8,6 +8,7 @@ import type {
   GameApp,
   Unsubscribe,
 } from "./ports.ts";
+import { createApplicationActionCapabilities } from "./ports.ts";
 
 export interface GameControllerOptions {
   readonly content: GameContent;
@@ -45,10 +46,14 @@ export class GameController implements GameApp {
   }
 
   getSnapshot(): ApplicationSnapshot {
+    const pauseStatus = this.runtime.getPauseStatus();
+    const state = this.runtime.getState();
+
     return {
-      game: this.simulation.createGameView(this.runtime.getState(), this.content),
-      pauseStatus: this.runtime.getPauseStatus(),
+      game: this.simulation.createGameView(state, this.content),
+      pauseStatus,
       selectedBuildPadId: this.selectedBuildPadId,
+      actionCapabilities: createApplicationActionCapabilities(state.status, pauseStatus),
     };
   }
 
@@ -117,13 +122,7 @@ export class GameController implements GameApp {
   }
 
   private allowsOrdinaryIntent(): boolean {
-    const snapshot = this.getSnapshot();
-
-    return (
-      snapshot.pauseStatus === "active" &&
-      snapshot.game.status !== "victory" &&
-      snapshot.game.status !== "defeat"
-    );
+    return this.getSnapshot().actionCapabilities.ordinaryIntent.enabled;
   }
 
   private toGameCommand(

@@ -78,6 +78,12 @@ describe("createGameView", () => {
         rangePixels: 200,
         splashRadiusPixels: 80,
         nextAttackTick: 0,
+        upgrade: {
+          upgradeCost: 100,
+          affordable: true,
+          maximumLevel: false,
+          capability: { enabled: true, rejectionReason: null },
+        },
       },
     ]);
     expect(view.enemies).toEqual([
@@ -160,5 +166,82 @@ describe("createGameView", () => {
     expect(view.activeEnemyCount).toBe(2);
     expect(Object.isFrozen(view.towers)).toBe(true);
     expect(Object.isFrozen(view.enemies)).toBe(true);
+  });
+
+  it("projects authoritative Build, Upgrade, and Wave capabilities into the immutable read view", () => {
+    const initialState = createGame(gameContent);
+    const tower = {
+      id: 1,
+      padId: "B2",
+      towerTypeId: "bolt",
+      level: 1,
+      nextAttackTick: 0,
+    } as const;
+    const exactCostView = createGameView(
+      {
+        ...initialState,
+        currency: 80,
+        nextEntityId: 2,
+        towers: { [tower.id]: tower },
+      },
+      gameContent,
+    );
+    const oneShortView = createGameView(
+      {
+        ...initialState,
+        currency: 69,
+        nextEntityId: 2,
+        towers: { [tower.id]: tower },
+      },
+      gameContent,
+    );
+
+    expect(exactCostView.buildPads.find(({ id }) => id === "B1")?.buildOptions).toEqual([
+      {
+        towerTypeId: "bolt",
+        buildCost: 80,
+        affordable: true,
+        capability: { enabled: true, rejectionReason: null },
+      },
+      {
+        towerTypeId: "cannon",
+        buildCost: 140,
+        affordable: false,
+        capability: {
+          enabled: false,
+          rejectionReason: {
+            type: "insufficientCurrency",
+            requiredCurrency: 140,
+            availableCurrency: 80,
+          },
+        },
+      },
+    ]);
+    expect(exactCostView.towers[0]?.upgrade).toEqual({
+      upgradeCost: 70,
+      affordable: true,
+      maximumLevel: false,
+      capability: { enabled: true, rejectionReason: null },
+    });
+    expect(oneShortView.towers[0]?.upgrade).toEqual({
+      upgradeCost: 70,
+      affordable: false,
+      maximumLevel: false,
+      capability: {
+        enabled: false,
+        rejectionReason: {
+          type: "insufficientCurrency",
+          requiredCurrency: 70,
+          availableCurrency: 69,
+        },
+      },
+    });
+    expect(exactCostView.waveAction).toEqual({
+      type: "startWave",
+      capability: { enabled: true, rejectionReason: null },
+    });
+    expect(Object.isFrozen(exactCostView.buildPads[0]?.buildOptions)).toBe(true);
+    expect(Object.isFrozen(exactCostView.towers[0]?.upgrade)).toBe(true);
+    expect(Object.isFrozen(exactCostView.waveAction)).toBe(true);
   });
 });

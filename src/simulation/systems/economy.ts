@@ -1,10 +1,16 @@
 import type { GameContent, TowerLevelDefinition } from "../../content/schema.ts";
-import type { CommandRejectionReason, GameCommand } from "../commands.ts";
+import {
+  getBuildTowerCapability,
+  getUpgradeTowerCapability,
+  type BuildTowerCommand,
+  type UpgradeTowerCommand,
+} from "../capabilities.ts";
+import type { CommandRejectionReason } from "../commands.ts";
 import type { TowerBuiltEvent, TowerUpgradedEvent } from "../events.ts";
 import type { GameState, TowerState } from "../types.ts";
 
-export type BuildTowerCommand = Extract<GameCommand, { readonly type: "buildTower" }>;
-export type UpgradeTowerCommand = Extract<GameCommand, { readonly type: "upgradeTower" }>;
+export type { BuildTowerCommand, UpgradeTowerCommand } from "../capabilities.ts";
+
 export type EconomyEvent = TowerBuiltEvent | TowerUpgradedEvent;
 
 export type EconomyOperationResult =
@@ -18,9 +24,6 @@ export type EconomyOperationResult =
       readonly state: GameState;
       readonly reason: CommandRejectionReason;
     };
-
-const canModifyTowers = (state: GameState): boolean =>
-  state.status === "preparation" || state.status === "defense" || state.status === "intermission";
 
 const reject = (state: GameState, reason: CommandRejectionReason): EconomyOperationResult => ({
   type: "rejected",
@@ -45,45 +48,19 @@ export const applyBuildTower = (
   command: BuildTowerCommand,
   content: GameContent,
 ): EconomyOperationResult => {
-  if (!canModifyTowers(state)) {
-    return reject(state, {
-      type: "gameStatusDoesNotAllowCommand",
-      status: state.status,
-    });
+  const capability = getBuildTowerCapability(state, command, content);
+  if (!capability.enabled) {
+    return reject(state, capability.rejectionReason);
   }
 
   const buildPad = content.map.buildPads.find((pad) => pad.id === command.padId);
   if (buildPad === undefined) {
-    return reject(state, {
-      type: "buildPadNotFound",
-      padId: command.padId,
-    });
-  }
-
-  const buildPadIsOccupied = Object.values(state.towers).some(
-    (tower) => tower.padId === command.padId,
-  );
-  if (buildPadIsOccupied) {
-    return reject(state, {
-      type: "buildPadOccupied",
-      padId: command.padId,
-    });
+    throw new Error(`Build Tower capability allowed missing Build Pad "${command.padId}".`);
   }
 
   const towerDefinition = content.towers[command.towerTypeId];
   if (towerDefinition === undefined) {
-    return reject(state, {
-      type: "towerTypeNotFound",
-      towerTypeId: command.towerTypeId,
-    });
-  }
-
-  if (state.currency < towerDefinition.buildCost) {
-    return reject(state, {
-      type: "insufficientCurrency",
-      requiredCurrency: towerDefinition.buildCost,
-      availableCurrency: state.currency,
-    });
+    throw new Error(`Build Tower capability allowed missing Tower type "${command.towerTypeId}".`);
   }
 
   const initialLevel = getInitialLevel(towerDefinition.id, towerDefinition.levels);
@@ -124,35 +101,24 @@ export const applyUpgradeTower = (
   command: UpgradeTowerCommand,
   content: GameContent,
 ): EconomyOperationResult => {
-  if (!canModifyTowers(state)) {
-    return reject(state, {
-      type: "gameStatusDoesNotAllowCommand",
-      status: state.status,
-    });
+  const capability = getUpgradeTowerCapability(state, command, content);
+  if (!capability.enabled) {
+    return reject(state, capability.rejectionReason);
   }
 
   const tower = state.towers[command.towerId];
   if (tower === undefined) {
-    return reject(state, {
-      type: "towerNotFound",
-      towerId: command.towerId,
-    });
+    throw new Error(`Upgrade Tower capability allowed missing Tower ${command.towerId}.`);
   }
 
   const towerDefinition = content.towers[tower.towerTypeId];
   if (towerDefinition === undefined) {
-    return reject(state, {
-      type: "towerTypeNotFound",
-      towerTypeId: tower.towerTypeId,
-    });
+    throw new Error(`Upgrade Tower capability allowed missing Tower type "${tower.towerTypeId}".`);
   }
 
   const nextLevel = towerDefinition.levels.find((level) => level.level === tower.level + 1);
   if (nextLevel === undefined) {
-    return reject(state, {
-      type: "maximumTowerLevel",
-      towerId: tower.id,
-    });
+    throw new Error(`Upgrade Tower capability allowed Tower ${tower.id} above maximum level.`);
   }
 
   const upgradeCost = nextLevel.upgradeCostFromPreviousLevel;
@@ -160,14 +126,6 @@ export const applyUpgradeTower = (
     throw new Error(
       `Tower type "${tower.towerTypeId}" level ${nextLevel.level} has no Upgrade Cost.`,
     );
-  }
-
-  if (state.currency < upgradeCost) {
-    return reject(state, {
-      type: "insufficientCurrency",
-      requiredCurrency: upgradeCost,
-      availableCurrency: state.currency,
-    });
   }
 
   const upgradedTower: TowerState = {

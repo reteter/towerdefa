@@ -1,4 +1,6 @@
 import type { GameContent } from "../../content/schema.ts";
+import { getLifecycleCommandCapability } from "../capabilities.ts";
+import type { CommandRejectionReason } from "../commands.ts";
 import type { ScheduledCommand } from "../commands.ts";
 import type { GameEvent } from "../events.ts";
 import type { GameState } from "../types.ts";
@@ -22,6 +24,7 @@ export interface LifecycleEvaluationResult {
 const rejectCommand = (
   state: GameState,
   scheduledCommand: ScheduledCommand,
+  reason: CommandRejectionReason,
 ): LifecycleCommandResult => ({
   state,
   events: [
@@ -30,17 +33,7 @@ const rejectCommand = (
       tick: state.tick,
       sequence: scheduledCommand.sequence,
       command: scheduledCommand.command,
-      reason:
-        scheduledCommand.tick === state.tick
-          ? {
-              type: "gameStatusDoesNotAllowCommand",
-              status: state.status,
-            }
-          : {
-              type: "wrongTick",
-              currentTick: state.tick,
-              scheduledTick: scheduledCommand.tick,
-            },
+      reason,
     },
   ],
   skippedIntermission: false,
@@ -58,14 +51,19 @@ export const applyLifecycleCommand = (
   }
 
   if (scheduledCommand.tick !== state.tick) {
-    return rejectCommand(state, scheduledCommand);
+    return rejectCommand(state, scheduledCommand, {
+      type: "wrongTick",
+      currentTick: state.tick,
+      scheduledTick: scheduledCommand.tick,
+    });
+  }
+
+  const capability = getLifecycleCommandCapability(state, scheduledCommand.command);
+  if (!capability.enabled) {
+    return rejectCommand(state, scheduledCommand, capability.rejectionReason);
   }
 
   if (scheduledCommand.command.type === "startNextWave") {
-    if (state.status !== "intermission") {
-      return rejectCommand(state, scheduledCommand);
-    }
-
     return {
       state: {
         ...state,
@@ -83,10 +81,6 @@ export const applyLifecycleCommand = (
       ],
       skippedIntermission: true,
     };
-  }
-
-  if (state.status !== "preparation") {
-    return rejectCommand(state, scheduledCommand);
   }
 
   return {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { createApplicationActionCapabilities } from "../../src/app/ports.ts";
 import { gameContent } from "../../src/content/gameContent.ts";
 import {
   createGame,
@@ -32,6 +33,7 @@ describe("createUiViewModel", () => {
       content: gameContent,
       selectedBuildPadId: "B1",
       pauseStatus: "active",
+      actionCapabilities: createApplicationActionCapabilities("preparation", "active"),
     });
 
     expect(model.hud).toEqual({
@@ -55,6 +57,14 @@ describe("createUiViewModel", () => {
     });
     expect(model.restartAction).toEqual({
       label: "Restart Game",
+      enabled: true,
+      disabledReason: null,
+    });
+    expect(model.buildPads[0]).toEqual({
+      id: "B1",
+      label: "Build Pad B1",
+      selected: true,
+      occupied: false,
       enabled: true,
       disabledReason: null,
     });
@@ -113,6 +123,7 @@ describe("createUiViewModel", () => {
       content: gameContent,
       selectedBuildPadId: "B3",
       pauseStatus: "active",
+      actionCapabilities: createApplicationActionCapabilities("defense", "active"),
     });
 
     expect(model.selectedBuildPad).toEqual({
@@ -164,6 +175,7 @@ describe("createUiViewModel", () => {
       content: gameContent,
       selectedBuildPadId: "B1",
       pauseStatus: "active",
+      actionCapabilities: createApplicationActionCapabilities("preparation", "active"),
     });
 
     expect(model.selectedBuildPad).toMatchObject({
@@ -180,6 +192,126 @@ describe("createUiViewModel", () => {
       },
     });
   });
+
+  it("maps exact and one-Currency-short Build and Upgrade affordability boundaries", () => {
+    const buildModel = (currency: number) =>
+      createUiViewModel({
+        game: createView({ currency }),
+        content: gameContent,
+        selectedBuildPadId: "B1",
+        pauseStatus: "active",
+        actionCapabilities: createApplicationActionCapabilities("preparation", "active"),
+      });
+    const upgradeModel = (currency: number) =>
+      createUiViewModel({
+        game: createView({
+          currency,
+          towers: {
+            1: {
+              id: 1,
+              padId: "B1",
+              towerTypeId: "bolt",
+              level: 1,
+              nextAttackTick: 0,
+            },
+          },
+        }),
+        content: gameContent,
+        selectedBuildPadId: "B1",
+        pauseStatus: "active",
+        actionCapabilities: createApplicationActionCapabilities("preparation", "active"),
+      });
+
+    const exactBuildPad = buildModel(80).selectedBuildPad;
+    const oneShortBuildPad = buildModel(79).selectedBuildPad;
+    expect(exactBuildPad?.kind).toBe("empty");
+    expect(oneShortBuildPad?.kind).toBe("empty");
+    if (exactBuildPad?.kind === "empty" && oneShortBuildPad?.kind === "empty") {
+      expect(exactBuildPad.buildOptions[0]).toMatchObject({
+        towerTypeId: "bolt",
+        affordable: true,
+        action: { enabled: true, disabledReason: null },
+      });
+      expect(oneShortBuildPad.buildOptions[0]).toMatchObject({
+        towerTypeId: "bolt",
+        affordable: false,
+        action: {
+          enabled: false,
+          disabledReason: "Not Affordable: requires 80 Currency",
+        },
+      });
+    }
+    expect(upgradeModel(70).selectedBuildPad).toMatchObject({
+      kind: "occupied",
+      upgrade: {
+        upgradeCost: 70,
+        affordable: true,
+        action: { enabled: true, disabledReason: null },
+      },
+    });
+    expect(upgradeModel(69).selectedBuildPad).toMatchObject({
+      kind: "occupied",
+      upgrade: {
+        upgradeCost: 70,
+        affordable: false,
+        action: {
+          enabled: false,
+          disabledReason: "Not Affordable: requires 70 Currency",
+        },
+      },
+    });
+  });
+
+  it.each([
+    {
+      status: "defense" as const,
+      pauseStatus: "paused" as const,
+      disabledReason: "Unavailable during Pause",
+    },
+    {
+      status: "victory" as const,
+      pauseStatus: "active" as const,
+      disabledReason: "Unavailable after Victory",
+    },
+    {
+      status: "defeat" as const,
+      pauseStatus: "active" as const,
+      disabledReason: "Unavailable after Defeat",
+    },
+  ])(
+    "maps Upgrade Tower disabled reason during $status while $pauseStatus",
+    ({ status, pauseStatus, disabledReason }) => {
+      const model = createUiViewModel({
+        game: createView({
+          status,
+          towers: {
+            1: {
+              id: 1,
+              padId: "B1",
+              towerTypeId: "bolt",
+              level: 1,
+              nextAttackTick: 0,
+            },
+          },
+        }),
+        content: gameContent,
+        selectedBuildPadId: "B1",
+        pauseStatus,
+        actionCapabilities: createApplicationActionCapabilities(status, pauseStatus),
+      });
+
+      expect(model.selectedBuildPad).toMatchObject({
+        kind: "occupied",
+        upgrade: {
+          action: {
+            label: "Upgrade Tower",
+            enabled: false,
+            disabledReason,
+          },
+        },
+      });
+    },
+  );
 
   it.each([
     {
@@ -261,6 +393,7 @@ describe("createUiViewModel", () => {
         content: gameContent,
         selectedBuildPadId: "B1",
         pauseStatus,
+        actionCapabilities: createApplicationActionCapabilities(status, pauseStatus),
       });
 
       expect(model.waveAction).toEqual(waveAction);
@@ -271,6 +404,10 @@ describe("createUiViewModel", () => {
         disabledReason: null,
       });
       expect(model.overlay).toEqual(overlay);
+      expect(model.buildPads[0]).toMatchObject({
+        enabled: buildDisabledReason === null,
+        disabledReason: buildDisabledReason,
+      });
       expect(model.selectedBuildPad?.kind).toBe("empty");
       if (model.selectedBuildPad?.kind === "empty") {
         expect(model.selectedBuildPad.buildOptions[0]).toMatchObject({

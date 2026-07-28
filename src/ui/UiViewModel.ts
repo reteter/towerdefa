@@ -1,6 +1,8 @@
 import type { GameContent } from "../content/schema.ts";
 import type {
   BuildPadId,
+  BuildPadView,
+  CommandCapability,
   Currency,
   Damage,
   DamageType,
@@ -35,6 +37,8 @@ export interface BuildPadControlViewModel {
   readonly label: string;
   readonly selected: boolean;
   readonly occupied: boolean;
+  readonly enabled: boolean;
+  readonly disabledReason: string | null;
 }
 
 export interface BuildOptionViewModel {
@@ -105,6 +109,19 @@ export interface CreateUiViewModelInput {
   readonly content: GameContent;
   readonly selectedBuildPadId: BuildPadId | null;
   readonly pauseStatus: "active" | "paused";
+  readonly actionCapabilities: {
+    readonly ordinaryIntent: UiCapabilityInput;
+    readonly selectBuildPad: UiCapabilityInput;
+    readonly pause: UiCapabilityInput;
+    readonly resume: UiCapabilityInput;
+    readonly restartGame: UiCapabilityInput;
+  };
+}
+
+export interface UiCapabilityInput {
+  readonly enabled: boolean;
+  readonly unavailableCause: unknown;
+  readonly disabledReason: string | null;
 }
 
 const GAME_STATUS_LABELS: Readonly<Record<GameStatus, string>> = Object.freeze({
@@ -126,46 +143,57 @@ const action = (
     disabledReason,
   });
 
-const getEconomyDisabledReason = (
-  status: GameStatus,
-  pauseStatus: CreateUiViewModelInput["pauseStatus"],
-): string | null => {
-  if (pauseStatus === "paused") {
-    return "Unavailable during Pause";
+const getCommandDisabledReason = (capability: CommandCapability): string | null => {
+  if (capability.enabled) {
+    return null;
   }
 
-  if (status === "victory" || status === "defeat") {
-    return `Unavailable after ${GAME_STATUS_LABELS[status]}`;
+  switch (capability.rejectionReason.type) {
+    case "gameStatusDoesNotAllowCommand":
+      return `Unavailable after ${GAME_STATUS_LABELS[capability.rejectionReason.status]}`;
+    case "insufficientCurrency":
+      return `Not Affordable: requires ${capability.rejectionReason.requiredCurrency} Currency`;
+    case "maximumTowerLevel":
+      return "Max level";
+    case "buildPadNotFound":
+    case "buildPadOccupied":
+    case "towerTypeNotFound":
+    case "towerNotFound":
+    case "wrongTick":
+      return "Unavailable";
   }
-
-  return null;
 };
 
+const getCombinedDisabledReason = (
+  simulationCapability: CommandCapability,
+  applicationCapability: UiCapabilityInput,
+): string | null =>
+  applicationCapability.enabled
+    ? getCommandDisabledReason(simulationCapability)
+    : applicationCapability.disabledReason;
+
 const createBuildOptions = (
-  game: GameView,
+  pad: BuildPadView,
   content: GameContent,
-  pauseStatus: CreateUiViewModelInput["pauseStatus"],
+  applicationCapability: UiCapabilityInput,
 ): readonly BuildOptionViewModel[] => {
-  const statusReason = getEconomyDisabledReason(game.status, pauseStatus);
-
   return Object.freeze(
-    Object.values(content.towers)
-      .sort((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0))
-      .map((tower): BuildOptionViewModel => {
-        const affordable = game.currency >= tower.buildCost;
-        const disabledReason =
-          statusReason ??
-          (affordable ? null : `Not Affordable: requires ${tower.buildCost} Currency`);
+    pad.buildOptions.map((option): BuildOptionViewModel => {
+      const tower = content.towers[option.towerTypeId];
+      if (tower === undefined) {
+        throw new Error(`Build option references missing Tower type "${option.towerTypeId}".`);
+      }
+      const disabledReason = getCombinedDisabledReason(option.capability, applicationCapability);
 
-        return Object.freeze({
-          towerTypeId: tower.id,
-          name: tower.name,
-          roleLabel: tower.roleLabel,
-          buildCost: tower.buildCost,
-          affordable,
-          action: action(`Build ${tower.name}`, disabledReason === null, disabledReason),
-        });
-      }),
+      return Object.freeze({
+        towerTypeId: tower.id,
+        name: tower.name,
+        roleLabel: tower.roleLabel,
+        buildCost: option.buildCost,
+        affordable: option.affordable,
+        action: action(`Build ${tower.name}`, disabledReason === null, disabledReason),
+      });
+    }),
   );
 };
 
@@ -199,18 +227,9 @@ const createTowerStats = (
 
 const createUpgrade = (
   tower: TowerView,
-  game: GameView,
-  content: GameContent,
-  pauseStatus: CreateUiViewModelInput["pauseStatus"],
+  applicationCapability: UiCapabilityInput,
 ): UpgradeViewModel => {
-  const definition = content.towers[tower.towerTypeId];
-
-  if (definition === undefined) {
-    throw new Error(`Tower ${tower.id} references missing Tower type "${tower.towerTypeId}".`);
-  }
-
-  const nextLevel = definition.levels.find((level) => level.level === tower.level + 1);
-  if (nextLevel === undefined) {
+  if (tower.upgrade.maximumLevel) {
     return Object.freeze({
       upgradeCost: null,
       affordable: null,
@@ -219,21 +238,11 @@ const createUpgrade = (
     });
   }
 
-  const upgradeCost = nextLevel.upgradeCostFromPreviousLevel;
-  if (upgradeCost === null) {
-    throw new Error(
-      `Tower type "${tower.towerTypeId}" level ${nextLevel.level} has no Upgrade Cost.`,
-    );
-  }
-
-  const affordable = game.currency >= upgradeCost;
-  const statusReason = getEconomyDisabledReason(game.status, pauseStatus);
-  const disabledReason =
-    statusReason ?? (affordable ? null : `Not Affordable: requires ${upgradeCost} Currency`);
+  const disabledReason = getCombinedDisabledReason(tower.upgrade.capability, applicationCapability);
 
   return Object.freeze({
-    upgradeCost,
-    affordable,
+    upgradeCost: tower.upgrade.upgradeCost,
+    affordable: tower.upgrade.affordable,
     maximumLevel: false,
     action: action("Upgrade Tower", disabledReason === null, disabledReason),
   });
@@ -257,7 +266,7 @@ const createSelectedBuildPad = (
       kind: "empty",
       id: pad.id,
       label,
-      buildOptions: createBuildOptions(input.game, input.content, input.pauseStatus),
+      buildOptions: createBuildOptions(pad, input.content, input.actionCapabilities.ordinaryIntent),
     });
   }
 
@@ -271,43 +280,32 @@ const createSelectedBuildPad = (
     id: pad.id,
     label,
     tower: createTowerStats(tower, input.content, input.game.tick),
-    upgrade: createUpgrade(tower, input.game, input.content, input.pauseStatus),
+    upgrade: createUpgrade(tower, input.actionCapabilities.ordinaryIntent),
   });
 };
 
-const createWaveAction = (
-  game: GameView,
-  pauseStatus: CreateUiViewModelInput["pauseStatus"],
-): UiActionViewModel | null => {
-  if (game.status !== "preparation" && game.status !== "intermission") {
+const createWaveAction = (input: CreateUiViewModelInput): UiActionViewModel | null => {
+  if (input.game.waveAction === null) {
     return null;
   }
 
-  const label = game.status === "preparation" ? "Start Wave" : "Start Next Wave";
-  const disabledReason = pauseStatus === "paused" ? "Unavailable during Pause" : null;
+  const label = input.game.waveAction.type === "startWave" ? "Start Wave" : "Start Next Wave";
+  const disabledReason = getCombinedDisabledReason(
+    input.game.waveAction.capability,
+    input.actionCapabilities.ordinaryIntent,
+  );
 
   return action(label, disabledReason === null, disabledReason);
 };
 
-const createPauseAction = (
-  status: GameStatus,
-  pauseStatus: CreateUiViewModelInput["pauseStatus"],
-): UiActionViewModel => {
-  if (pauseStatus === "paused") {
-    return action("Resume", true, null);
-  }
-
-  if (status === "defense" || status === "intermission") {
-    return action("Pause", true, null);
-  }
-
-  const disabledReason =
-    status === "preparation"
-      ? "Available during Defense or Intermission"
-      : `Unavailable after ${GAME_STATUS_LABELS[status]}`;
-
-  return action("Pause", false, disabledReason);
-};
+const createPauseAction = (input: CreateUiViewModelInput): UiActionViewModel =>
+  input.actionCapabilities.resume.enabled
+    ? action("Resume", true, null)
+    : action(
+        "Pause",
+        input.actionCapabilities.pause.enabled,
+        input.actionCapabilities.pause.disabledReason,
+      );
 
 const createOverlay = (
   status: GameStatus,
@@ -346,13 +344,19 @@ export const createUiViewModel = (input: CreateUiViewModelInput): UiViewModel =>
           label: `Build Pad ${pad.id}`,
           selected: pad.id === input.selectedBuildPadId,
           occupied: pad.towerId !== null,
+          enabled: input.actionCapabilities.selectBuildPad.enabled,
+          disabledReason: input.actionCapabilities.selectBuildPad.disabledReason,
         }),
       ),
     ),
     selectedBuildPad: createSelectedBuildPad(input),
-    waveAction: createWaveAction(input.game, input.pauseStatus),
-    pauseAction: createPauseAction(input.game.status, input.pauseStatus),
-    restartAction: action("Restart Game", true, null),
+    waveAction: createWaveAction(input),
+    pauseAction: createPauseAction(input),
+    restartAction: action(
+      "Restart Game",
+      input.actionCapabilities.restartGame.enabled,
+      input.actionCapabilities.restartGame.disabledReason,
+    ),
     overlay: createOverlay(input.game.status, input.pauseStatus),
   });
 };

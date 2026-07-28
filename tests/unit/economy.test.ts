@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { GameCommand, ScheduledCommand } from "../../src/simulation/commands.ts";
+import { getBuildTowerCapability, getUpgradeTowerCapability } from "../../src/simulation/public.ts";
 import { applyEconomyCommand } from "../../src/simulation/systems/commands.ts";
 import {
   buildGameContent,
@@ -15,6 +16,41 @@ const schedule = (command: GameCommand, sequence = 1): ScheduledCommand => ({
 });
 
 describe("Build Tower economy", () => {
+  it.each([
+    { currency: 50, enabled: true, affordable: true, reason: null },
+    {
+      currency: 49,
+      enabled: false,
+      affordable: false,
+      reason: {
+        type: "insufficientCurrency",
+        requiredCurrency: 50,
+        availableCurrency: 49,
+      },
+    },
+  ])(
+    "shares the authoritative Build Tower capability at the $currency Currency boundary",
+    ({ currency, enabled, affordable, reason }) => {
+      const content = buildGameContent({
+        economy: { startingCurrency: currency, startingBaseHealth: 10 },
+      });
+      const state = buildGameState({}, content);
+
+      expect(
+        getBuildTowerCapability(
+          state,
+          { type: "buildTower", padId: "B1", towerTypeId: "bolt" },
+          content,
+        ),
+      ).toEqual({
+        enabled,
+        rejectionReason: reason,
+        buildCost: 50,
+        affordable,
+      });
+    },
+  );
+
   it("deducts the exact Build Cost and allocates a deterministic immediately eligible Tower", () => {
     const content = buildGameContent({
       economy: { startingCurrency: 50, startingBaseHealth: 10 },
@@ -112,6 +148,39 @@ describe("Build Tower economy", () => {
 });
 
 describe("Upgrade Tower economy", () => {
+  it.each([
+    { currency: 20, enabled: true, affordable: true, reason: null },
+    {
+      currency: 19,
+      enabled: false,
+      affordable: false,
+      reason: {
+        type: "insufficientCurrency",
+        requiredCurrency: 20,
+        availableCurrency: 19,
+      },
+    },
+  ])(
+    "shares the authoritative Upgrade Tower capability at the $currency Currency boundary",
+    ({ currency, enabled, affordable, reason }) => {
+      const content = buildGameContent({
+        economy: { startingCurrency: currency, startingBaseHealth: 10 },
+      });
+      const tower = buildTowerState(5, "B3");
+      const state = buildGameState({ towers: { [tower.id]: tower } }, content);
+
+      expect(
+        getUpgradeTowerCapability(state, { type: "upgradeTower", towerId: tower.id }, content),
+      ).toEqual({
+        enabled,
+        rejectionReason: reason,
+        upgradeCost: 20,
+        affordable,
+        maximumLevel: false,
+      });
+    },
+  );
+
   it("applies the next complete level for the exact Upgrade Cost and preserves Cooldown", () => {
     const content = buildGameContent({
       economy: { startingCurrency: 20, startingBaseHealth: 10 },

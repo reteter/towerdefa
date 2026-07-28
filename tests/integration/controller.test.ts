@@ -146,4 +146,28 @@ describe("GameController", () => {
       selectedBuildPadId: null,
     });
   });
+
+  it("publishes app-owned Pause capabilities and enforces the same selection gate", () => {
+    const controller = createController();
+
+    controller.dispatch({ type: "startWave" });
+    controller.advanceTicks(1);
+    controller.dispatch({ type: "pause" });
+
+    const pausedSnapshot = controller.getSnapshot();
+    expect(pausedSnapshot.pauseStatus).toBe("paused");
+    expect(pausedSnapshot.actionCapabilities.selectBuildPad).toEqual({
+      enabled: false,
+      unavailableCause: { type: "paused" },
+      disabledReason: "Unavailable during Pause",
+    });
+    expect(pausedSnapshot.actionCapabilities.resume).toEqual({
+      enabled: true,
+      unavailableCause: null,
+      disabledReason: null,
+    });
+
+    controller.dispatch({ type: "selectBuildPad", padId: "B2" });
+    expect(controller.getSnapshot().selectedBuildPadId).toBeNull();
+  });
 });
