@@ -154,7 +154,8 @@ const createBuildOptions = (
       .map((tower): BuildOptionViewModel => {
         const affordable = game.currency >= tower.buildCost;
         const disabledReason =
-          statusReason ?? (affordable ? null : `Not Affordable: requires ${tower.buildCost} Currency`);
+          statusReason ??
+          (affordable ? null : `Not Affordable: requires ${tower.buildCost} Currency`);
 
         return Object.freeze({
           towerTypeId: tower.id,
@@ -313,11 +314,13 @@ const createOverlay = (
   pauseStatus: CreateUiViewModelInput["pauseStatus"],
 ): OverlayViewModel | null => {
   if (pauseStatus === "paused") {
-    return Object.freeze({ title: "Pause" });
+    return Object.freeze<OverlayViewModel>({ title: "Pause" });
   }
 
   if (status === "victory" || status === "defeat") {
-    return Object.freeze({ title: GAME_STATUS_LABELS[status] });
+    return Object.freeze<OverlayViewModel>({
+      title: status === "victory" ? "Victory" : "Defeat",
+    });
   }
 
   return null;

@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { gameContent } from "../../src/content/gameContent.ts";
-import { createGame, createGameView, stepGame } from "../../src/simulation/public.ts";
+import {
+  createGame,
+  createGameView,
+  stepGame,
+  type GameState,
+} from "../../src/simulation/public.ts";
 
 describe("createGameView", () => {
   it("projects the canonical game into an immutable read view", () => {
@@ -92,5 +97,68 @@ describe("createGameView", () => {
     expect(Object.isFrozen(view.enemies[0]?.position)).toBe(true);
     expect(initialState.towers).toEqual({});
     expect(initialState.enemies).toEqual({});
+  });
+
+  it("orders Tower views by Build Pad and Enemy views by Spawn ID", () => {
+    const initialState = createGame(gameContent);
+    const state: GameState = {
+      ...initialState,
+      tick: 12,
+      status: "defense",
+      nextEntityId: 5,
+      currentWaveIndex: 1,
+      wave: {
+        elapsedTicks: 10,
+        nextEntryIndex: 4,
+        intermissionTicksRemaining: 0,
+      },
+      towers: {
+        3: {
+          id: 3,
+          padId: "B5",
+          towerTypeId: "cannon",
+          level: 2,
+          nextAttackTick: 30,
+        },
+        1: {
+          id: 1,
+          padId: "B2",
+          towerTypeId: "bolt",
+          level: 3,
+          nextAttackTick: 15,
+        },
+      },
+      enemies: {
+        4: {
+          id: 4,
+          enemyTypeId: "runner",
+          health: 30,
+          pathProgressUnits: 120,
+        },
+        2: {
+          id: 2,
+          enemyTypeId: "grunt",
+          health: 90,
+          pathProgressUnits: 60,
+        },
+      },
+    };
+
+    const view = createGameView(state, gameContent);
+
+    expect(
+      view.towers.map(({ id, padId, damage, rangePixels }) => ({ id, padId, damage, rangePixels })),
+    ).toEqual([
+      { id: 1, padId: "B2", damage: 28, rangePixels: 175 },
+      { id: 3, padId: "B5", damage: 50, rangePixels: 145 },
+    ]);
+    expect(view.enemies.map(({ id, pathProgressUnits }) => ({ id, pathProgressUnits }))).toEqual([
+      { id: 2, pathProgressUnits: 60 },
+      { id: 4, pathProgressUnits: 120 },
+    ]);
+    expect(view.pendingEnemyCount).toBe(12);
+    expect(view.activeEnemyCount).toBe(2);
+    expect(Object.isFrozen(view.towers)).toBe(true);
+    expect(Object.isFrozen(view.enemies)).toBe(true);
   });
 });
