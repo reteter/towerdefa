@@ -12,6 +12,7 @@ import {
 
 export interface ScenarioDefinition {
   readonly content: GameContent;
+  readonly initialState?: GameState;
   readonly commands: readonly ScheduledCommand[];
   readonly maximumTicks: number;
   readonly checkpointTicks?: readonly number[];
@@ -63,7 +64,9 @@ const assertDefinition = (definition: ScenarioDefinition): void => {
       current.tick < previous.tick ||
       (current.tick === previous.tick && current.sequence <= previous.sequence)
     ) {
-      throw new Error("Scenario commands must be ordered by tick and strictly increasing sequence.");
+      throw new Error(
+        "Scenario commands must be ordered by tick and strictly increasing sequence.",
+      );
     }
   }
 
@@ -93,7 +96,7 @@ export const runScenario = (
   const checkpoints: ScenarioCheckpoint[] = [];
   const eventLedger: GameEvent[] = [];
   const batchSizes = options.batchSizes ?? [];
-  let state = createGame(definition.content);
+  let state = definition.initialState ?? createGame(definition.content);
   let stepsExecuted = 0;
 
   const advance = (requestedTicks: number): void => {

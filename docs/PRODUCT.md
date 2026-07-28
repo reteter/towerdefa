@@ -180,11 +180,11 @@ Role label: `Fast single-target damage`
 
 Build Cost: 80
 
-| Level | Upgrade Cost |   Damage |   Attack Interval |  Range |
-| ----- | -----------: | -------: | ----------------: | -----: |
-| 1     |            — | 12 light | 10 ticks / 0.50 s | 150 px |
-| 2     |           70 | 18 light |  9 ticks / 0.45 s | 160 px |
-| 3     |          110 | 28 light |  8 ticks / 0.40 s | 175 px |
+| Level | Upgrade Cost |   Damage |  Attack Interval |  Range |
+| ----- | -----------: | -------: | ---------------: | -----: |
+| 1     |            — | 25 light | 7 ticks / 0.35 s | 220 px |
+| 2     |           70 | 38 light | 6 ticks / 0.30 s | 230 px |
+| 3     |          110 | 55 light | 5 ticks / 0.25 s | 240 px |
 
 ### 6.2 Cannon Tower
 
@@ -192,11 +192,11 @@ Role label: `Slower area damage; ignores armor`
 
 Build Cost: 140
 
-| Level | Upgrade Cost |   Damage |   Attack Interval |  Range | Splash Radius |
-| ----- | -----------: | -------: | ----------------: | -----: | ------------: |
-| 1     |            — | 34 heavy | 30 ticks / 1.50 s | 135 px |         48 px |
-| 2     |          100 | 50 heavy | 27 ticks / 1.35 s | 145 px |         55 px |
-| 3     |          150 | 74 heavy | 24 ticks / 1.20 s | 160 px |         64 px |
+| Level | Upgrade Cost |    Damage |   Attack Interval |  Range | Splash Radius |
+| ----- | -----------: | --------: | ----------------: | -----: | ------------: |
+| 1     |            — |  60 heavy | 20 ticks / 1.00 s | 200 px |         80 px |
+| 2     |          100 |  85 heavy | 18 ticks / 0.90 s | 220 px |         95 px |
+| 3     |          150 | 120 heavy | 16 ticks / 0.80 s | 240 px |        110 px |
 
 ## 7. Enemies
 
@@ -301,9 +301,9 @@ Acceptance:
 - It requires no tower builds during Defense.
 - It waits the full 240 unpaused ticks of every Intermission and never uses `Start Next Wave`.
 - From the start of wave 1 through the terminal outcome, it consumes no more than 8,400 unpaused simulation ticks, including Intermissions and excluding Preparation.
-- Its exact terminal tick, remaining health, and remaining currency become reviewed regression values after the first implementation.
+- Its reviewed regression result is Victory at event tick 2,969, with 20 Base Health and 433 Currency.
 
-The initial numeric balance failed its first production-content simulation audit: after wave 1 the strategy had 15 Base Health and 70 Currency, so the required 100-Currency Cannon upgrade was not Affordable; the Game reached Defeat during wave 3. The first balance-correction pass must keep the Map, Build Pads, Enemy definitions, Wave compositions and timings, economy, and the complete Reference Victory command tape unchanged. It may change only Tower Damage, Attack Interval, Range, and Splash Radius while preserving the distinct Bolt Tower and Cannon Tower roles. If no compliant tuning satisfies the Reference Victory and No-Defense Defeat criteria, stop for another recorded content decision before changing any other value.
+The initial numeric balance failed its first production-content simulation audit: after wave 1 the strategy had 15 Base Health and 70 Currency, so the required 100-Currency Cannon upgrade was not Affordable; the Game reached Defeat during wave 3. The approved D-034 correction keeps the Map, Build Pads, Enemy definitions, Wave compositions and timings, economy, and the complete Reference Victory command tape unchanged. It changes only Tower Damage, Attack Interval, Range, and Splash Radius while preserving the distinct Bolt Tower and Cannon Tower roles; the exact accepted values are recorded in D-035.
 
 ### 10.2 Reference defeat
 

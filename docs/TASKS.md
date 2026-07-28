@@ -231,7 +231,7 @@ npm run lint
 
 ```bash
 npm run test:simulation
-npm run test:simulation -- --runInBand
+npm run test:simulation -- --maxWorkers=1
 npm run test:coverage
 npm run validate:content
 ```
