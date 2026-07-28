@@ -1,10 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type {
-  FrameCallback,
-  FrameScheduler,
-  TimeSource,
-} from "../../src/app/FixedStepClock.ts";
+import type { FrameCallback, FrameScheduler, TimeSource } from "../../src/app/FixedStepClock.ts";
 import { GameRuntime } from "../../src/app/GameRuntime.ts";
 import { gameContent } from "../../src/content/gameContent.ts";
 import { createGame, stepGame } from "../../src/simulation/public.ts";
@@ -37,8 +33,7 @@ class FakeFrameScheduler implements FrameScheduler {
 
   fireNextFrame(): void {
     const entry = this.callbacks.entries().next().value as
-      | readonly [number, FrameCallback]
-      | undefined;
+      readonly [number, FrameCallback] | undefined;
 
     if (entry === undefined) {
       throw new Error("No frame is scheduled.");

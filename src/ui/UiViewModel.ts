@@ -154,7 +154,8 @@ const createBuildOptions = (
       .map((tower): BuildOptionViewModel => {
         const affordable = game.currency >= tower.buildCost;
         const disabledReason =
-          statusReason ?? (affordable ? null : `Not Affordable: requires ${tower.buildCost} Currency`);
+          statusReason ??
+          (affordable ? null : `Not Affordable: requires ${tower.buildCost} Currency`);
 
         return Object.freeze({
           towerTypeId: tower.id,

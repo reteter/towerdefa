@@ -1,9 +1,5 @@
 import type { GameContent, Point, TowerLevelDefinition } from "../content/schema.ts";
-import {
-  fixedUnitsToPixels,
-  getPositionAtPathProgress,
-  type FixedPoint,
-} from "./geometry.ts";
+import { fixedUnitsToPixels, getPositionAtPathProgress, type FixedPoint } from "./geometry.ts";
 import { getPendingEnemyCount } from "./systems/waves.ts";
 import type {
   BuildPadView,
@@ -94,14 +90,13 @@ export const createGameView = (state: GameState, content: GameContent): GameView
     Object.values(state.towers).map((tower) => [tower.padId, tower] as const),
   );
   const buildPads = Object.freeze(
-    content.map.buildPads.map(
-      (pad): BuildPadView =>
-        Object.freeze({
-          id: pad.id,
-          xPixels: pad.xPixels,
-          yPixels: pad.yPixels,
-          towerId: towersByPadId.get(pad.id)?.id ?? null,
-        }),
+    content.map.buildPads.map((pad): BuildPadView =>
+      Object.freeze({
+        id: pad.id,
+        xPixels: pad.xPixels,
+        yPixels: pad.yPixels,
+        towerId: towersByPadId.get(pad.id)?.id ?? null,
+      }),
     ),
   );
   const towers = Object.freeze(

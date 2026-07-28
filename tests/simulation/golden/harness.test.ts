@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { buildGameContent } from "../fixtures/builders.ts";
-import {
-  canonicalizeScenarioResult,
-  runScenario,
-  type ScenarioDefinition,
-} from "../harness.ts";
+import { canonicalizeScenarioResult, runScenario, type ScenarioDefinition } from "../harness.ts";
 
 const createHarnessScenario = (): ScenarioDefinition => ({
   content: buildGameContent(),

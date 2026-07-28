@@ -1,8 +1,4 @@
-import {
-  FixedStepClock,
-  type FrameScheduler,
-  type TimeSource,
-} from "./FixedStepClock.ts";
+import { FixedStepClock, type FrameScheduler, type TimeSource } from "./FixedStepClock.ts";
 import type {
   CreateGame,
   GameCommand,
