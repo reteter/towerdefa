@@ -20,7 +20,7 @@
     "validate:content": "vitest run tests/content",
     "test:unit": "vitest run --passWithNoTests tests/unit",
     "test:simulation": "vitest run tests/simulation",
-    "test:integration": "vitest run --passWithNoTests tests/integration",
+    "test:integration": "vitest run tests/integration",
     "test:coverage": "vitest run --coverage --passWithNoTests",
     "build": "vite build --mode production",
     "build:test": "vite build --mode test",

@@ -87,9 +87,6 @@ export class GameController implements GameApp {
       case "pause":
         this.runtime.pause();
         return;
-      case "resume":
-      case "restartGame":
-        return;
     }
   }
 
