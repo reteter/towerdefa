@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { gameContent } from "../../src/content/gameContent.ts";
 import { CanvasRenderer, type CanvasContext2D } from "../../src/rendering/CanvasRenderer.ts";
-import { isAttackEffectActive } from "../../src/rendering/effects.ts";
+import { createAttackEffects, isAttackEffectActive } from "../../src/rendering/effects.ts";
 import {
   canvasToLogicalPoint,
   createViewport,
@@ -199,7 +199,13 @@ describe("CanvasRenderer", () => {
       {
         game: gameView,
         selectedBuildPadId: "B1",
-        effects: [{ towerId: 1, targetEnemyId: 4, expiresAtMilliseconds: 100 }],
+        effects: [
+          {
+            origin: { xPixels: 80, yPixels: 210 },
+            target: { xPixels: 140, yPixels: 300 },
+            expiresAtMilliseconds: 100,
+          },
+        ],
       },
       50,
     );
@@ -207,17 +213,65 @@ describe("CanvasRenderer", () => {
     expect(surface).toMatchObject({ width: 2560, height: 1440 });
     expect(context.calls).toContain("text:B1");
     expect(context.calls).toContain("text:L1");
+    expect(context.calls).toContain("text:Spawn");
+    expect(context.calls).toContain("text:Base");
+    expect(context.calls).toContain("text:Triangle: Spawn   Square: Base");
     expect(context.calls).toContain("text:Circle: Grunt   Diamond: Runner   Square: Armored Enemy");
     expect(context.calls.filter((call) => call === "lineTo").length).toBeGreaterThan(8);
   });
 
   it("expires effects without changing the rendered game view", () => {
     expect(
-      isAttackEffectActive({ towerId: 1, targetEnemyId: 4, expiresAtMilliseconds: 100 }, 99),
+      isAttackEffectActive(
+        {
+          origin: { xPixels: 80, yPixels: 210 },
+          target: { xPixels: 140, yPixels: 300 },
+          expiresAtMilliseconds: 100,
+        },
+        99,
+      ),
     ).toBe(true);
     expect(
-      isAttackEffectActive({ towerId: 1, targetEnemyId: 4, expiresAtMilliseconds: 100 }, 100),
+      isAttackEffectActive(
+        {
+          origin: { xPixels: 80, yPixels: 210 },
+          target: { xPixels: 140, yPixels: 300 },
+          expiresAtMilliseconds: 100,
+        },
+        100,
+      ),
     ).toBe(false);
     expect(gameView.enemies[1]?.health).toBe(30);
+  });
+
+  it("captures a lethal attack endpoint from the previous view after its Enemy is destroyed", () => {
+    const effects = createAttackEffects(
+      [
+        {
+          type: "towerAttacked",
+          tick: 1,
+          towerId: 1,
+          targetEnemyId: 4,
+          damageType: "light",
+          victimEnemyIds: [4],
+        },
+        { type: "enemyDestroyed", tick: 1, enemyId: 4, towerId: 1, reward: 8, currencyAfter: 248 },
+      ],
+      gameView,
+      {
+        ...gameView,
+        activeEnemyCount: 2,
+        enemies: gameView.enemies.filter((enemy) => enemy.id !== 4),
+      },
+      500,
+    );
+
+    expect(effects).toEqual([
+      {
+        origin: { xPixels: 80, yPixels: 210 },
+        target: { xPixels: 140, yPixels: 300 },
+        expiresAtMilliseconds: 620,
+      },
+    ]);
   });
 });

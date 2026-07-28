@@ -46,6 +46,13 @@ export interface RendererSize {
   readonly devicePixelRatio: number;
 }
 
+/** T14 supplies measured CSS dimensions; this module owns backing-store/DPR sizing. */
+export const createRendererSize = (
+  cssWidth: number,
+  cssHeight: number,
+  devicePixelRatio: number,
+): RendererSize => Object.freeze({ cssWidth, cssHeight, devicePixelRatio });
+
 const BACKGROUND_COLOR = "#173042";
 const PATH_COLOR = "#d8c59a";
 const PAD_COLOR = "#2f8e87";
@@ -93,6 +100,7 @@ export class CanvasRenderer {
     this.context.clearRect(0, 0, viewport.canvasWidth, viewport.canvasHeight);
     this.drawMap(frame.game, viewport);
     this.drawPath(frame.game, viewport);
+    this.drawPathMarkers(frame.game, viewport);
     this.drawBuildPads(frame.game, frame.selectedBuildPadId, viewport);
     this.drawTowers(frame.game, viewport);
     this.drawEnemies(frame.game, viewport);
@@ -158,6 +166,45 @@ export class CanvasRenderer {
       this.context.textBaseline = "middle";
       this.context.fillText(pad.id, point.xPixels, point.yPixels);
     }
+  }
+
+  private drawPathMarkers(game: GameView, viewport: Viewport): void {
+    const spawn = game.map.path.points[0];
+    const base = game.map.path.points.at(-1);
+    if (spawn === undefined || base === undefined) {
+      return;
+    }
+    const spawnPoint = transformed(
+      { xPixels: Math.max(10, spawn.xPixels), yPixels: spawn.yPixels },
+      viewport,
+    );
+    const basePoint = transformed(base, viewport);
+    const size = logicalToCanvasLength(14, viewport);
+    this.context.fillStyle = "#ffffff";
+    this.context.strokeStyle = OUTLINE_COLOR;
+    this.context.lineWidth = logicalToCanvasLength(2, viewport);
+    this.context.beginPath();
+    this.context.moveTo(spawnPoint.xPixels, spawnPoint.yPixels - size);
+    this.context.lineTo(spawnPoint.xPixels + size, spawnPoint.yPixels + size);
+    this.context.lineTo(spawnPoint.xPixels - size, spawnPoint.yPixels + size);
+    this.context.closePath();
+    this.context.fill();
+    this.context.stroke();
+    this.context.strokeRect(basePoint.xPixels - size, basePoint.yPixels - size, size * 2, size * 2);
+    this.context.fillStyle = "#ffffff";
+    this.context.font = `${logicalToCanvasLength(12, viewport)}px sans-serif`;
+    this.context.textAlign = "center";
+    this.context.textBaseline = "bottom";
+    this.context.fillText(
+      "Spawn",
+      spawnPoint.xPixels,
+      spawnPoint.yPixels - size - logicalToCanvasLength(3, viewport),
+    );
+    this.context.fillText(
+      "Base",
+      basePoint.xPixels,
+      basePoint.yPixels - size - logicalToCanvasLength(3, viewport),
+    );
   }
 
   private drawTowers(game: GameView, viewport: Viewport): void {
@@ -235,17 +282,8 @@ export class CanvasRenderer {
       if (!isAttackEffectActive(effect, nowMilliseconds)) {
         continue;
       }
-      const tower = frame.game.towers.find((candidate) => candidate.id === effect.towerId);
-      const target = frame.game.enemies.find((candidate) => candidate.id === effect.targetEnemyId);
-      const pad =
-        tower === undefined
-          ? undefined
-          : frame.game.buildPads.find((candidate) => candidate.id === tower.padId);
-      if (pad === undefined || target === undefined) {
-        continue;
-      }
-      const origin = transformed(pad, viewport);
-      const destination = transformed(target.position, viewport);
+      const origin = transformed(effect.origin, viewport);
+      const destination = transformed(effect.target, viewport);
       this.context.beginPath();
       this.context.moveTo(origin.xPixels, origin.yPixels);
       this.context.lineTo(destination.xPixels, destination.yPixels);
@@ -261,15 +299,16 @@ export class CanvasRenderer {
     this.context.font = `${logicalToCanvasLength(13, viewport)}px sans-serif`;
     this.context.textAlign = "left";
     this.context.textBaseline = "top";
+    this.context.fillText("Triangle: Spawn   Square: Base", origin.xPixels, origin.yPixels);
     this.context.fillText(
       "Circle: Grunt   Diamond: Runner   Square: Armored Enemy",
       origin.xPixels,
-      origin.yPixels,
+      origin.yPixels + logicalToCanvasLength(16, viewport),
     );
     this.context.fillText(
       "Triangle: Bolt Tower   Square: Cannon Tower",
       origin.xPixels,
-      origin.yPixels + logicalToCanvasLength(16, viewport),
+      origin.yPixels + logicalToCanvasLength(32, viewport),
     );
   }
 }

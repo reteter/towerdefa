@@ -2,7 +2,7 @@ import type { AppIntent } from "../app/ports.ts";
 import type { Point } from "../content/schema.ts";
 import type { BuildPadView } from "../simulation/public.ts";
 import type { Viewport } from "../rendering/viewport.ts";
-import { mapPointerToSelectionIntent } from "./InputMapper.ts";
+import { mapClientPointerToSelectionIntent } from "./InputMapper.ts";
 
 export interface PointerInputEvent {
   readonly clientX: number;
@@ -12,7 +12,12 @@ export interface PointerInputEvent {
 export interface PointerInputElement {
   addEventListener(type: "pointerdown", listener: (event: PointerInputEvent) => void): void;
   removeEventListener(type: "pointerdown", listener: (event: PointerInputEvent) => void): void;
-  getBoundingClientRect(): { readonly left: number; readonly top: number };
+  getBoundingClientRect(): {
+    readonly left: number;
+    readonly top: number;
+    readonly width: number;
+    readonly height: number;
+  };
 }
 
 export interface PointerInputOptions {
@@ -25,12 +30,10 @@ export interface PointerInputOptions {
 export class PointerInput {
   private readonly onPointerDown = (event: PointerInputEvent): void => {
     const bounds = this.options.element.getBoundingClientRect();
-    const canvasPoint: Point = {
-      xPixels: event.clientX - bounds.left,
-      yPixels: event.clientY - bounds.top,
-    };
-    const intent = mapPointerToSelectionIntent(
-      canvasPoint,
+    const clientPoint: Point = { xPixels: event.clientX, yPixels: event.clientY };
+    const intent = mapClientPointerToSelectionIntent(
+      clientPoint,
+      bounds,
       this.options.getViewport(),
       this.options.getBuildPads(),
     );

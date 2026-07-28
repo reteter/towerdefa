@@ -33,6 +33,33 @@ export const mapPointerToSelectionIntent = (
   return padId === null ? null : Object.freeze({ type: "selectBuildPad", padId });
 };
 
+export interface ClientBounds {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export const mapClientPointerToSelectionIntent = (
+  clientPoint: Point,
+  bounds: ClientBounds,
+  viewport: Viewport,
+  buildPads: readonly BuildPadView[],
+): AppIntent | null => {
+  if (bounds.width <= 0 || bounds.height <= 0) {
+    return null;
+  }
+
+  return mapPointerToSelectionIntent(
+    {
+      xPixels: (clientPoint.xPixels - bounds.left) * (viewport.canvasWidth / bounds.width),
+      yPixels: (clientPoint.yPixels - bounds.top) * (viewport.canvasHeight / bounds.height),
+    },
+    viewport,
+    buildPads,
+  );
+};
+
 const getAdjacentPadId = (
   buildPads: readonly BuildPadView[],
   selectedBuildPadId: BuildPadId | null,

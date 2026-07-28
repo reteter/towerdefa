@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { KeyboardInput } from "../../src/input/KeyboardInput.ts";
 import {
   findBuildPadAtPoint,
+  mapClientPointerToSelectionIntent,
   mapBuildPadKeyboardToIntent,
   mapPointerToSelectionIntent,
 } from "../../src/input/InputMapper.ts";
@@ -37,6 +38,43 @@ describe("Build Pad hit-testing", () => {
     });
     expect(mapPointerToSelectionIntent({ xPixels: 0, yPixels: 0 }, viewport, buildPads)).toBeNull();
   });
+
+  it.each([1, 2])(
+    "uses real client coordinates across DPR %i and CSS resize",
+    (devicePixelRatio) => {
+      const resizedViewport = createViewport({
+        logicalWidth: 960,
+        logicalHeight: 540,
+        cssWidth: 1600,
+        cssHeight: 900,
+        devicePixelRatio,
+      });
+      const bounds = { left: 35, top: 70, width: 800, height: 450 };
+      const logicalPad = { xPixels: 250, yPixels: 210 };
+      const canvasPoint = logicalToCanvasPoint(logicalPad, resizedViewport);
+      const clientPoint = {
+        xPixels: bounds.left + canvasPoint.xPixels * (bounds.width / resizedViewport.canvasWidth),
+        yPixels: bounds.top + canvasPoint.yPixels * (bounds.height / resizedViewport.canvasHeight),
+      };
+
+      expect(
+        mapClientPointerToSelectionIntent(clientPoint, bounds, resizedViewport, buildPads),
+      ).toEqual({
+        type: "selectBuildPad",
+        padId: "B2",
+      });
+      const edgeCanvasPoint = logicalToCanvasPoint({ xPixels: 104, yPixels: 210 }, resizedViewport);
+      const edgeClientPoint = {
+        xPixels:
+          bounds.left + edgeCanvasPoint.xPixels * (bounds.width / resizedViewport.canvasWidth),
+        yPixels:
+          bounds.top + edgeCanvasPoint.yPixels * (bounds.height / resizedViewport.canvasHeight),
+      };
+      expect(
+        mapClientPointerToSelectionIntent(edgeClientPoint, bounds, resizedViewport, buildPads),
+      ).toEqual({ type: "selectBuildPad", padId: "B1" });
+    },
+  );
 });
 
 describe("keyboard Build Pad mapping", () => {
@@ -76,7 +114,7 @@ describe("keyboard Build Pad mapping", () => {
       element: {
         addEventListener: (_type, listener) => pointerListeners.push(listener),
         removeEventListener: () => undefined,
-        getBoundingClientRect: () => ({ left: 10, top: 20 }),
+        getBoundingClientRect: () => ({ left: 10, top: 20, width: 1280, height: 720 }),
       },
       getViewport: () => viewport,
       getBuildPads: () => buildPads,
@@ -94,7 +132,10 @@ describe("keyboard Build Pad mapping", () => {
     pointer.connect();
     keyboard.connect();
     const canvasPoint = logicalToCanvasPoint({ xPixels: 250, yPixels: 210 }, viewport);
-    pointerListeners[0]?.({ clientX: canvasPoint.xPixels + 10, clientY: canvasPoint.yPixels + 20 });
+    pointerListeners[0]?.({
+      clientX: canvasPoint.xPixels / viewport.devicePixelRatio + 10,
+      clientY: canvasPoint.yPixels / viewport.devicePixelRatio + 20,
+    });
     keyboardListeners[0]?.({ key: "ArrowRight", preventDefault: () => undefined });
 
     expect(intents).toEqual([

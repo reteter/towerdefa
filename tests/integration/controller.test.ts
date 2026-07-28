@@ -53,6 +53,11 @@ describe("GameController", () => {
     expect(builtSnapshot.game.towers).toEqual([
       expect.objectContaining({ padId: "B1", towerTypeId: "bolt", level: 1 }),
     ]);
+    expect(builtSnapshot.recentEvents).toEqual(
+      expect.arrayContaining([expect.objectContaining({ type: "towerBuilt", padId: "B1" })]),
+    );
+    expect(builtSnapshot.previousGame?.towers).toEqual([]);
+    expect(Object.isFrozen(builtSnapshot.recentEvents)).toBe(true);
 
     const towerId = builtSnapshot.game.towers[0]?.id;
     expect(towerId).toBeDefined();
