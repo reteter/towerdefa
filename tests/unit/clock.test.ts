@@ -35,8 +35,7 @@ class FakeFrameScheduler implements FrameScheduler {
 
   fireNextFrame(): void {
     const entry = this.callbacks.entries().next().value as
-      | readonly [number, FrameCallback]
-      | undefined;
+      readonly [number, FrameCallback] | undefined;
 
     if (entry === undefined) {
       throw new Error("No frame is scheduled.");

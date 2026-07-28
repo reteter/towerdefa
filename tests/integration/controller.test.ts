@@ -1,10 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type {
-  FrameCallback,
-  FrameScheduler,
-  TimeSource,
-} from "../../src/app/FixedStepClock.ts";
+import type { FrameCallback, FrameScheduler, TimeSource } from "../../src/app/FixedStepClock.ts";
 import { GameController } from "../../src/app/GameController.ts";
 import { gameContent } from "../../src/content/gameContent.ts";
 import { createGame, createGameView, stepGame } from "../../src/simulation/public.ts";
