@@ -1,6 +1,3 @@
-Exit code: 0
-Wall time: 0.8 seconds
-Output:
 // @vitest-environment jsdom
 
 import "../../src/styles/main.css";
