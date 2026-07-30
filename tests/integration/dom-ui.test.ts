@@ -121,6 +121,15 @@ describe("DOM UI", () => {
     expect(app.intents).toEqual([{ type: "upgradeTower", towerId: 1 }, { type: "pause" }]);
   });
 
+  it("dispatches Start Next Wave by semantic action ID", () => {
+    const app = new FakeApp(snapshot({ status: "intermission" }));
+    new DomUi({ mount: document.body, app, toViewModel: model });
+
+    document.querySelector<HTMLButtonElement>("button[data-action='wave']")?.click();
+
+    expect(app.intents).toEqual([{ type: "startNextWave" }]);
+  });
+
   it("keeps disabled actions visible with their canonical reason and exposes overlays", () => {
     const app = new FakeApp(snapshot({ status: "defense" }, "B1", "paused"));
     new DomUi({ mount: document.body, app, toViewModel: model });

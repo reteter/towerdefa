@@ -207,6 +207,26 @@ describe("createUiViewModel", () => {
     });
     expect(Object.keys(paused.overlay ?? {})).toEqual(["title", "primaryAction", "restartAction"]);
     expect(Object.isFrozen(paused.overlay?.restartAction)).toBe(true);
+    expect(
+      JSON.parse(JSON.stringify({ waveAction: intermission.waveAction, overlay: paused.overlay })),
+    ).toEqual({
+      waveAction: {
+        id: "startNextWave",
+        label: "Start Next Wave",
+        enabled: true,
+        disabledReason: null,
+      },
+      overlay: {
+        title: "Pause",
+        primaryAction: { id: "resume", label: "Resume", enabled: true, disabledReason: null },
+        restartAction: {
+          id: "restartGame",
+          label: "Restart Game",
+          enabled: true,
+          disabledReason: null,
+        },
+      },
+    });
   });
 
   it("shows Max level for a level 3 Tower regardless of Currency", () => {

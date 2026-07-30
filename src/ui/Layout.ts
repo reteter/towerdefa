@@ -42,9 +42,14 @@ const overlaps = (left: LayoutRectangle, right: LayoutRectangle): boolean =>
   left.top < right.top + right.height &&
   left.top + left.height > right.top;
 
+const hasPositiveArea = (rectangle: LayoutRectangle): boolean =>
+  rectangle.width > 0 && rectangle.height > 0;
+
 export const verifyAppShellLayout = (measurement: AppShellLayoutMeasurement): boolean =>
   measurement.viewport.width >= MINIMUM_VIEWPORT.width &&
   measurement.viewport.height >= MINIMUM_VIEWPORT.height &&
+  hasPositiveArea(measurement.playfield) &&
+  hasPositiveArea(measurement.controlPanel) &&
   measurement.playfield.width === PLAYFIELD_WIDTH &&
   measurement.playfield.height === PLAYFIELD_HEIGHT &&
   measurement.controlPanel.width >= CONTROL_PANEL_WIDTH &&
@@ -53,6 +58,7 @@ export const verifyAppShellLayout = (measurement: AppShellLayoutMeasurement): bo
   horizontallySeparated(measurement.playfield, measurement.controlPanel) &&
   measurement.requiredControls.every(
     (control) =>
+      hasPositiveArea(control) &&
       inside(control, measurement.controlPanel) &&
       inside(control, measurement.viewport) &&
       !overlaps(control, measurement.playfield),
