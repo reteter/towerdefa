@@ -135,8 +135,9 @@ Maps browser interactions to semantic intents and stable pad/tower IDs. Pointer 
 Reads a `GameView` and draws the map, path, pads, towers, enemies, health bars, selection, and transient effects.
 
 - Canvas resizing and device-pixel-ratio logic affect only viewport transforms.
+- Composition supplies measured CSS canvas dimensions and device-pixel ratio to the renderer's sizing seam; the renderer sets backing-store dimensions and exposes its resulting viewport for input projection.
 - The canonical minimum viewport is 1280 × 720 CSS pixels; physical pixels and device-pixel ratio do not alter this layout contract.
-- Visual interpolation and effects are non-authoritative.
+- Visual interpolation and effects are non-authoritative. Attack effects capture immutable logical endpoints from the recent event plus adjacent read views, so they remain visible when a lethal attack removes its Target. When a Target spawns and is destroyed within one tick, the effect adapter derives its endpoint from that tick's Spawn event and immutable Path geometry.
 - The renderer cannot issue commands or mutate simulation.
 
 ### 4.6 `ui`
@@ -217,6 +218,10 @@ Selection and hover are application/presentation state, not simulation state.
 Pause, Resume, and Restart Game. This composition layers Pause over simulation capabilities
 without adding Pause to Game Status, and the runtime/controller consume the same app capability
 results exposed to presentation.
+It also projects a defensively cloned, deeply frozen `recentEvents` list and the preceding
+`GameView` only for presentation consumers such as transient effects. The snapshot operation
+does not freeze or mutate simulation-owned events; neither presentation value can feed back
+into simulation.
 
 ## 6. Content model
 
@@ -283,6 +288,8 @@ Canvas 2D renders geometric placeholders:
 - health bars and brief attack flashes.
 
 DOM renders every actionable control, HUD value, status, and overlay. Every Build Pad has a keyboard-reachable semantic control synchronized with Canvas selection, so Canvas is never the only interaction surface. Pointer hit-testing transforms screen coordinates to logical map coordinates, then resolves stable pad/tower IDs before producing the same selection intent. The entire core loop is operable with keyboard input alone. Layout and viewport transforms must preserve complete playfield usability and access to every required control at 1280 × 720 CSS pixels.
+
+The browser composition uses the UI-owned `td-app-shell`, `td-playfield`, and `td-ui` classes. The shell reserves an exact 960 × 540 Canvas presentation area and at least a 304-pixel control panel separated by at least 16 pixels at the 1280 × 720 minimum viewport. `src/ui/Layout.ts` provides exported constants, CSS-variable application, and a measurement contract that verifies containment and pairwise control non-overlap for composition and tests; rendering owns only Canvas contents. DOM UI action view models expose enumerable immutable semantic action IDs independently of their presentation labels.
 
 ## 10. Test seams
 

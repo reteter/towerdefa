@@ -16,7 +16,17 @@ import type {
   TowerView,
 } from "../simulation/public.ts";
 
+export type UiActionId =
+  | "buildTower"
+  | "upgradeTower"
+  | "startWave"
+  | "startNextWave"
+  | "pause"
+  | "resume"
+  | "restartGame";
+
 export interface UiActionViewModel {
+  readonly id: UiActionId;
   readonly label: string;
   readonly enabled: boolean;
   readonly disabledReason: string | null;
@@ -92,6 +102,8 @@ export type SelectedBuildPadViewModel = EmptyBuildPadViewModel | OccupiedBuildPa
 
 export interface OverlayViewModel {
   readonly title: "Pause" | "Victory" | "Defeat";
+  readonly primaryAction: UiActionViewModel | null;
+  readonly restartAction: UiActionViewModel;
 }
 
 export interface UiViewModel {
@@ -133,15 +145,11 @@ const GAME_STATUS_LABELS: Readonly<Record<GameStatus, string>> = Object.freeze({
 });
 
 const action = (
+  id: UiActionId,
   label: string,
   enabled: boolean,
   disabledReason: string | null,
-): UiActionViewModel =>
-  Object.freeze({
-    label,
-    enabled,
-    disabledReason,
-  });
+): UiActionViewModel => Object.freeze({ id, label, enabled, disabledReason });
 
 const getCommandDisabledReason = (capability: CommandCapability): string | null => {
   if (capability.enabled) {
@@ -191,7 +199,12 @@ const createBuildOptions = (
         roleLabel: tower.roleLabel,
         buildCost: option.buildCost,
         affordable: option.affordable,
-        action: action(`Build ${tower.name}`, disabledReason === null, disabledReason),
+        action: action(
+          "buildTower",
+          `Build ${tower.name}`,
+          disabledReason === null,
+          disabledReason,
+        ),
       });
     }),
   );
@@ -234,7 +247,7 @@ const createUpgrade = (
       upgradeCost: null,
       affordable: null,
       maximumLevel: true,
-      action: action("Upgrade Tower", false, "Max level"),
+      action: action("upgradeTower", "Upgrade Tower", false, "Max level"),
     });
   }
 
@@ -244,7 +257,7 @@ const createUpgrade = (
     upgradeCost: tower.upgrade.upgradeCost,
     affordable: tower.upgrade.affordable,
     maximumLevel: false,
-    action: action("Upgrade Tower", disabledReason === null, disabledReason),
+    action: action("upgradeTower", "Upgrade Tower", disabledReason === null, disabledReason),
   });
 };
 
@@ -295,13 +308,14 @@ const createWaveAction = (input: CreateUiViewModelInput): UiActionViewModel | nu
     input.actionCapabilities.ordinaryIntent,
   );
 
-  return action(label, disabledReason === null, disabledReason);
+  return action(input.game.waveAction.type, label, disabledReason === null, disabledReason);
 };
 
 const createPauseAction = (input: CreateUiViewModelInput): UiActionViewModel =>
   input.actionCapabilities.resume.enabled
-    ? action("Resume", true, null)
+    ? action("resume", "Resume", true, null)
     : action(
+        "pause",
         "Pause",
         input.actionCapabilities.pause.enabled,
         input.actionCapabilities.pause.disabledReason,
@@ -310,14 +324,18 @@ const createPauseAction = (input: CreateUiViewModelInput): UiActionViewModel =>
 const createOverlay = (
   status: GameStatus,
   pauseStatus: CreateUiViewModelInput["pauseStatus"],
+  pauseAction: UiActionViewModel,
+  restartAction: UiActionViewModel,
 ): OverlayViewModel | null => {
   if (pauseStatus === "paused") {
-    return Object.freeze<OverlayViewModel>({ title: "Pause" });
+    return Object.freeze({ title: "Pause", primaryAction: pauseAction, restartAction });
   }
 
   if (status === "victory" || status === "defeat") {
-    return Object.freeze<OverlayViewModel>({
+    return Object.freeze({
       title: status === "victory" ? "Victory" : "Defeat",
+      primaryAction: null,
+      restartAction,
     });
   }
 
@@ -326,6 +344,13 @@ const createOverlay = (
 
 export const createUiViewModel = (input: CreateUiViewModelInput): UiViewModel => {
   const enemyCount = input.game.pendingEnemyCount + input.game.activeEnemyCount;
+  const pauseAction = createPauseAction(input);
+  const restartAction = action(
+    "restartGame",
+    "Restart Game",
+    input.actionCapabilities.restartGame.enabled,
+    input.actionCapabilities.restartGame.disabledReason,
+  );
 
   return Object.freeze({
     hud: Object.freeze({
@@ -351,12 +376,8 @@ export const createUiViewModel = (input: CreateUiViewModelInput): UiViewModel =>
     ),
     selectedBuildPad: createSelectedBuildPad(input),
     waveAction: createWaveAction(input),
-    pauseAction: createPauseAction(input),
-    restartAction: action(
-      "Restart Game",
-      input.actionCapabilities.restartGame.enabled,
-      input.actionCapabilities.restartGame.disabledReason,
-    ),
-    overlay: createOverlay(input.game.status, input.pauseStatus),
+    pauseAction,
+    restartAction,
+    overlay: createOverlay(input.game.status, input.pauseStatus, pauseAction, restartAction),
   });
 };

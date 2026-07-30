@@ -1,0 +1,132 @@
+:root {
+  box-sizing: border-box;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: inherit;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+}
+
+.td-app-shell {
+  --td-playfield-width: 960px;
+  --td-playfield-height: 540px;
+  --td-control-panel-width: 304px;
+  --td-shell-gap: 16px;
+  --td-minimum-viewport-width: 1280px;
+  --td-minimum-viewport-height: 720px;
+  display: grid;
+  gap: var(--td-shell-gap);
+  grid-template-columns: var(--td-playfield-width) minmax(var(--td-control-panel-width), 1fr);
+  min-height: var(--td-minimum-viewport-height);
+  min-width: var(--td-minimum-viewport-width);
+}
+
+.td-playfield {
+  align-self: start;
+  height: var(--td-playfield-height);
+  position: relative;
+  width: var(--td-playfield-width);
+}
+
+.td-playfield canvas {
+  display: block;
+  height: var(--td-playfield-height);
+  width: var(--td-playfield-width);
+}
+
+.td-ui {
+  box-sizing: border-box;
+  display: grid;
+  gap: 16px;
+  height: 720px;
+  min-width: var(--td-control-panel-width);
+  overflow: visible;
+  padding: 8px;
+}
+
+.td-hud,
+.td-build-panel,
+.td-build-details,
+.td-overlay__dialog {
+  border: 2px solid #263238;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #102027;
+  padding: 12px;
+}
+
+.td-hud__values {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+}
+
+.td-hud__values div {
+  display: grid;
+  gap: 2px;
+}
+.td-hud__values dt {
+  font-weight: 700;
+}
+.td-hud__values dd {
+  margin: 0;
+}
+.td-actions,
+.td-build-pads {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.td-actions {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.td-build-pads {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.td-action {
+  margin-block: 8px;
+}
+.td-reason {
+  color: #8a1c1c;
+  font-size: 0.875rem;
+  margin: 4px 0 0;
+}
+.td-overlay {
+  inset: 0;
+  display: grid;
+  place-items: center;
+  position: absolute;
+  z-index: 2;
+}
+.td-overlay[hidden] {
+  display: none;
+}
+.td-overlay__dialog {
+  box-shadow: 0 4px 20px rgb(0 0 0 / 35%);
+  min-width: 240px;
+}
+.td-overlay__dialog button + button {
+  margin-left: 8px;
+}
+.td-ui button {
+  min-height: 36px;
+}
+.td-ui button:focus-visible {
+  outline: 3px solid #005fcc;
+  outline-offset: 3px;
+}
+
+@media (min-width: 1280px) and (min-height: 720px) {
+  .td-ui {
+    max-height: 720px;
+  }
+}

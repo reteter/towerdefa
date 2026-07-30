@@ -8,7 +8,7 @@ import type {
   GameApp,
   Unsubscribe,
 } from "./ports.ts";
-import { createApplicationActionCapabilities } from "./ports.ts";
+import { createApplicationActionCapabilities, createImmutableGameEventSnapshots } from "./ports.ts";
 
 export interface GameControllerOptions {
   readonly content: GameContent;
@@ -25,6 +25,8 @@ export class GameController implements GameApp {
   private readonly listeners = new Set<ApplicationListener>();
   private readonly unsubscribeFromRuntime: Unsubscribe;
   private selectedBuildPadId: ApplicationSnapshot["selectedBuildPadId"] = null;
+  private currentGame: ApplicationSnapshot["game"];
+  private previousGame: ApplicationSnapshot["previousGame"] = null;
 
   constructor(options: GameControllerOptions) {
     this.content = options.content;
@@ -40,7 +42,13 @@ export class GameController implements GameApp {
             maximumAccumulatedMilliseconds: options.maximumAccumulatedMilliseconds,
           }),
     });
+    this.currentGame = this.simulation.createGameView(this.runtime.getState(), this.content);
     this.unsubscribeFromRuntime = this.runtime.subscribe(() => {
+      const nextGame = this.simulation.createGameView(this.runtime.getState(), this.content);
+      if (nextGame.tick !== this.currentGame.tick || nextGame.status !== this.currentGame.status) {
+        this.previousGame = this.runtime.getRecentEvents().length === 0 ? null : this.currentGame;
+        this.currentGame = nextGame;
+      }
       this.notifyListeners();
     });
   }
@@ -50,7 +58,9 @@ export class GameController implements GameApp {
     const state = this.runtime.getState();
 
     return {
-      game: this.simulation.createGameView(state, this.content),
+      game: this.currentGame,
+      recentEvents: createImmutableGameEventSnapshots(this.runtime.getRecentEvents()),
+      previousGame: this.previousGame,
       pauseStatus,
       selectedBuildPadId: this.selectedBuildPadId,
       actionCapabilities: createApplicationActionCapabilities(state.status, pauseStatus),

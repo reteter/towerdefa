@@ -35,6 +35,53 @@ const createController = () =>
   });
 
 describe("GameController", () => {
+  it("publishes defensive deep event snapshots without mutating runtime-owned events", () => {
+    const initialState = createGame(gameContent);
+    const victimEnemyIds = [2];
+    const runtimeEvent = {
+      type: "towerAttacked" as const,
+      tick: 0,
+      towerId: 1,
+      targetEnemyId: 2,
+      damageType: "light" as const,
+      victimEnemyIds,
+    };
+    const controller = new GameController({
+      content: gameContent,
+      simulation: {
+        createGame: () => initialState,
+        createGameView,
+        stepGame: () => ({
+          state: { ...initialState, tick: 1 },
+          events: [runtimeEvent],
+        }),
+      },
+      timeSource: new FakeTimeSource(),
+      scheduler: new FakeFrameScheduler(),
+    });
+
+    controller.advanceTicks(1);
+    const snapshot = controller.getSnapshot();
+    const event = snapshot.recentEvents[0];
+    expect(event).not.toBe(runtimeEvent);
+    expect(Object.isFrozen(event)).toBe(true);
+    expect(event?.type).toBe("towerAttacked");
+    if (event?.type !== "towerAttacked") {
+      throw new Error("Expected Tower attack event.");
+    }
+    expect(event.victimEnemyIds).not.toBe(victimEnemyIds);
+    expect(Object.isFrozen(event.victimEnemyIds)).toBe(true);
+    expect(() => {
+      (event as { tick: number }).tick = 99;
+    }).toThrow(TypeError);
+    expect(() => {
+      (event.victimEnemyIds as number[]).push(99);
+    }).toThrow(TypeError);
+
+    expect(runtimeEvent).toMatchObject({ tick: 0, victimEnemyIds: [2] });
+    expect(controller.getSnapshot().recentEvents[0]).toEqual(runtimeEvent);
+  });
+
   it("maps semantic selection, Build Tower, and Upgrade Tower intents through the app facade", () => {
     const controller = createController();
     const listener = vi.fn();
@@ -53,6 +100,11 @@ describe("GameController", () => {
     expect(builtSnapshot.game.towers).toEqual([
       expect.objectContaining({ padId: "B1", towerTypeId: "bolt", level: 1 }),
     ]);
+    expect(builtSnapshot.recentEvents).toEqual(
+      expect.arrayContaining([expect.objectContaining({ type: "towerBuilt", padId: "B1" })]),
+    );
+    expect(builtSnapshot.previousGame?.towers).toEqual([]);
+    expect(Object.isFrozen(builtSnapshot.recentEvents)).toBe(true);
 
     const towerId = builtSnapshot.game.towers[0]?.id;
     expect(towerId).toBeDefined();
