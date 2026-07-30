@@ -1,8 +1,5 @@
-const app = document.querySelector<HTMLElement>("#app");
-
-if (app === null) {
-  throw new Error("Application root element was not found.");
-}
+import "./styles/main.css";
+import { bootstrap } from "./app/bootstrap.ts";
 
 document.documentElement.dataset["buildMode"] = __TD_TEST_BUILD__ ? "test" : "production";
-app.textContent = "Tower Defense";
+bootstrap(window, document);
