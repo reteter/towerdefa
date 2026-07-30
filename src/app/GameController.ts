@@ -8,7 +8,7 @@ import type {
   GameApp,
   Unsubscribe,
 } from "./ports.ts";
-import { createApplicationActionCapabilities } from "./ports.ts";
+import { createApplicationActionCapabilities, createImmutableGameEventSnapshots } from "./ports.ts";
 
 export interface GameControllerOptions {
   readonly content: GameContent;
@@ -59,7 +59,7 @@ export class GameController implements GameApp {
 
     return {
       game: this.currentGame,
-      recentEvents: Object.freeze([...this.runtime.getRecentEvents()]),
+      recentEvents: createImmutableGameEventSnapshots(this.runtime.getRecentEvents()),
       previousGame: this.previousGame,
       pauseStatus,
       selectedBuildPadId: this.selectedBuildPadId,

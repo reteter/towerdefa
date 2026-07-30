@@ -1,11 +1,80 @@
 import type {
   BuildPadId,
+  CommandRejectionReason,
+  GameCommand,
   GameEvent,
   GameStatus,
   GameView,
   TowerId,
   TowerTypeId,
 } from "../simulation/public.ts";
+
+const assertNever = (value: never): never => {
+  throw new Error(`Unhandled discriminated union member: ${JSON.stringify(value)}`);
+};
+
+const cloneGameCommand = (command: GameCommand): GameCommand => {
+  switch (command.type) {
+    case "buildTower":
+    case "upgradeTower":
+    case "startWave":
+    case "startNextWave":
+      return Object.freeze({ ...command });
+    default:
+      return assertNever(command);
+  }
+};
+
+const cloneCommandRejectionReason = (reason: CommandRejectionReason): CommandRejectionReason => {
+  switch (reason.type) {
+    case "wrongTick":
+    case "gameStatusDoesNotAllowCommand":
+    case "buildPadNotFound":
+    case "buildPadOccupied":
+    case "towerTypeNotFound":
+    case "towerNotFound":
+    case "insufficientCurrency":
+    case "maximumTowerLevel":
+      return Object.freeze({ ...reason });
+    default:
+      return assertNever(reason);
+  }
+};
+
+export const createImmutableGameEventSnapshot = (event: GameEvent): GameEvent => {
+  switch (event.type) {
+    case "commandRejected":
+      return Object.freeze({
+        ...event,
+        command: cloneGameCommand(event.command),
+        reason: cloneCommandRejectionReason(event.reason),
+      });
+    case "towerAttacked":
+      return Object.freeze({
+        ...event,
+        victimEnemyIds: Object.freeze([...event.victimEnemyIds]),
+      });
+    case "towerBuilt":
+    case "towerUpgraded":
+    case "enemySpawned":
+    case "enemyDamaged":
+    case "enemyDestroyed":
+    case "enemyLeaked":
+    case "waveStarted":
+    case "waveResolved":
+    case "intermissionStarted":
+    case "intermissionSkipped":
+    case "victory":
+    case "defeat":
+      return Object.freeze({ ...event });
+    default:
+      return assertNever(event);
+  }
+};
+
+export const createImmutableGameEventSnapshots = (
+  events: readonly GameEvent[],
+): readonly GameEvent[] => Object.freeze(events.map(createImmutableGameEventSnapshot));
 
 export type PauseStatus = "active" | "paused";
 

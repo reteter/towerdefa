@@ -137,7 +137,7 @@ Reads a `GameView` and draws the map, path, pads, towers, enemies, health bars, 
 - Canvas resizing and device-pixel-ratio logic affect only viewport transforms.
 - Composition supplies measured CSS canvas dimensions and device-pixel ratio to the renderer's sizing seam; the renderer sets backing-store dimensions and exposes its resulting viewport for input projection.
 - The canonical minimum viewport is 1280 × 720 CSS pixels; physical pixels and device-pixel ratio do not alter this layout contract.
-- Visual interpolation and effects are non-authoritative. Attack effects capture immutable logical endpoints from the recent event plus adjacent read views, so they remain visible when a lethal attack removes its Target.
+- Visual interpolation and effects are non-authoritative. Attack effects capture immutable logical endpoints from the recent event plus adjacent read views, so they remain visible when a lethal attack removes its Target. When a Target spawns and is destroyed within one tick, the effect adapter derives its endpoint from that tick's Spawn event and immutable Path geometry.
 - The renderer cannot issue commands or mutate simulation.
 
 ### 4.6 `ui`
@@ -218,8 +218,10 @@ Selection and hover are application/presentation state, not simulation state.
 Pause, Resume, and Restart Game. This composition layers Pause over simulation capabilities
 without adding Pause to Game Status, and the runtime/controller consume the same app capability
 results exposed to presentation.
-It also projects an immutable `recentEvents` list and the preceding `GameView` only for
-presentation consumers such as transient effects; neither can feed back into simulation.
+It also projects a defensively cloned, deeply frozen `recentEvents` list and the preceding
+`GameView` only for presentation consumers such as transient effects. The snapshot operation
+does not freeze or mutate simulation-owned events; neither presentation value can feed back
+into simulation.
 
 ## 6. Content model
 

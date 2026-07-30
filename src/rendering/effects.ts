@@ -30,6 +30,22 @@ const findEnemyPosition = (game: GameView, enemyId: number): Point | null => {
     : Object.freeze({ xPixels: enemy.position.xPixels, yPixels: enemy.position.yPixels });
 };
 
+const findSameTickSpawnPosition = (
+  events: readonly GameEvent[],
+  enemyId: number,
+  tick: number,
+  game: GameView,
+): Point | null => {
+  const spawned = events.some(
+    (event) => event.type === "enemySpawned" && event.enemyId === enemyId && event.tick === tick,
+  );
+  const spawnPoint = game.map.path.points[0];
+
+  return !spawned || spawnPoint === undefined
+    ? null
+    : Object.freeze({ xPixels: spawnPoint.xPixels, yPixels: spawnPoint.yPixels });
+};
+
 export const createAttackEffects = (
   events: readonly GameEvent[],
   previousGame: GameView | null,
@@ -47,7 +63,8 @@ export const createAttackEffects = (
         findTowerOrigin(sourceGame, event.towerId) ?? findTowerOrigin(currentGame, event.towerId);
       const target =
         (previousGame === null ? null : findEnemyPosition(previousGame, event.targetEnemyId)) ??
-        findEnemyPosition(currentGame, event.targetEnemyId);
+        findEnemyPosition(currentGame, event.targetEnemyId) ??
+        findSameTickSpawnPosition(events, event.targetEnemyId, event.tick, currentGame);
 
       return origin === null || target === null
         ? []

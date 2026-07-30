@@ -274,4 +274,51 @@ describe("CanvasRenderer", () => {
       },
     ]);
   });
+
+  it("projects a same-tick spawned and destroyed Target from the authoritative Path spawn", () => {
+    const withoutTarget = {
+      ...gameView,
+      activeEnemyCount: 0,
+      enemies: [],
+    } satisfies GameView;
+    const effects = createAttackEffects(
+      [
+        {
+          type: "enemySpawned",
+          tick: 7,
+          enemyId: 99,
+          enemyTypeId: "grunt",
+          waveIndex: 0,
+          entryIndex: 0,
+        },
+        {
+          type: "towerAttacked",
+          tick: 7,
+          towerId: 1,
+          targetEnemyId: 99,
+          damageType: "light",
+          victimEnemyIds: [99],
+        },
+        {
+          type: "enemyDestroyed",
+          tick: 7,
+          enemyId: 99,
+          towerId: 1,
+          reward: 10,
+          currencyAfter: 250,
+        },
+      ],
+      withoutTarget,
+      withoutTarget,
+      1_000,
+    );
+
+    expect(effects).toEqual([
+      {
+        origin: { xPixels: 80, yPixels: 210 },
+        target: gameContent.map.path.points[0],
+        expiresAtMilliseconds: 1_120,
+      },
+    ]);
+  });
 });
