@@ -1,3 +1,6 @@
+Exit code: 0
+Wall time: 0.8 seconds
+Output:
 export const PLAYFIELD_WIDTH = 960;
 export const PLAYFIELD_HEIGHT = 540;
 export const CONTROL_PANEL_WIDTH = 304;
