@@ -12,6 +12,10 @@ export class Overlay {
   private readonly restart: HTMLButtonElement;
   private readonly background: readonly HTMLElement[];
   private readonly onAction: OverlayActions["onAction"];
+  private readonly backgroundAttributes = new Map<
+    HTMLElement,
+    { inert: string | null; ariaHidden: string | null }
+  >();
   private previousFocus: HTMLElement | null = null;
   private active = false;
 
@@ -53,6 +57,10 @@ export class Overlay {
     this.previousFocus =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     for (const element of this.background) {
+      this.backgroundAttributes.set(element, {
+        inert: element.getAttribute("inert"),
+        ariaHidden: element.getAttribute("aria-hidden"),
+      });
       element.setAttribute("inert", "");
       element.setAttribute("aria-hidden", "true");
     }
@@ -63,9 +71,13 @@ export class Overlay {
     this.active = false;
     this.element.hidden = true;
     for (const element of this.background) {
-      element.removeAttribute("inert");
-      element.removeAttribute("aria-hidden");
+      const attributes = this.backgroundAttributes.get(element);
+      if (attributes?.inert === null) element.removeAttribute("inert");
+      else if (attributes !== undefined) element.setAttribute("inert", attributes.inert);
+      if (attributes?.ariaHidden === null) element.removeAttribute("aria-hidden");
+      else if (attributes !== undefined) element.setAttribute("aria-hidden", attributes.ariaHidden);
     }
+    this.backgroundAttributes.clear();
     if (this.previousFocus?.isConnected && !this.previousFocus.matches(":disabled")) {
       this.previousFocus.focus();
     }

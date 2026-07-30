@@ -1,22 +1,45 @@
+:root {
+  box-sizing: border-box;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: inherit;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+}
+
 .td-app-shell {
+  --td-playfield-width: 960px;
+  --td-playfield-height: 540px;
+  --td-control-panel-width: 304px;
+  --td-shell-gap: 16px;
+  --td-minimum-viewport-width: 1280px;
+  --td-minimum-viewport-height: 720px;
   display: grid;
-  gap: 16px;
-  grid-template-columns: 960px 304px;
-  min-height: 720px;
-  min-width: 1280px;
+  gap: var(--td-shell-gap);
+  grid-template-columns: var(--td-playfield-width) minmax(var(--td-control-panel-width), 1fr);
+  min-height: var(--td-minimum-viewport-height);
+  min-width: var(--td-minimum-viewport-width);
 }
 
 .td-playfield {
   align-self: start;
-  height: 540px;
+  height: var(--td-playfield-height);
   position: relative;
-  width: 960px;
+  width: var(--td-playfield-width);
 }
 
 .td-playfield canvas {
   display: block;
-  height: 540px;
-  width: 960px;
+  height: var(--td-playfield-height);
+  width: var(--td-playfield-width);
 }
 
 .td-ui {
@@ -24,7 +47,7 @@
   display: grid;
   gap: 16px;
   height: 720px;
-  min-width: 304px;
+  min-width: var(--td-control-panel-width);
   overflow: visible;
   padding: 8px;
 }

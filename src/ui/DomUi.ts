@@ -8,6 +8,8 @@ export interface DomUiOptions {
   readonly mount: HTMLElement;
   readonly app: GameApp;
   readonly toViewModel: (snapshot: ApplicationSnapshot) => UiViewModel;
+  /** Presentation elements outside the DOM UI that must be unavailable behind a modal overlay. */
+  readonly modalBackground?: readonly HTMLElement[];
 }
 
 export class DomUi {
@@ -42,7 +44,7 @@ export class DomUi {
     });
     this.overlay = new Overlay({
       onAction: (action) => this.dispatchAction(action),
-      background: [this.hud.element, this.buildPanel.element],
+      background: [this.hud.element, this.buildPanel.element, ...(options.modalBackground ?? [])],
     });
     this.element.append(this.hud.element, this.buildPanel.element, this.overlay.element);
     options.mount.replaceChildren(this.element);

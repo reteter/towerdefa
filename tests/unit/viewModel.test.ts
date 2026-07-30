@@ -46,16 +46,19 @@ describe("createUiViewModel", () => {
       gameStatus: "Preparation",
     });
     expect(model.waveAction).toEqual({
+      id: "startWave",
       label: "Start Wave",
       enabled: true,
       disabledReason: null,
     });
     expect(model.pauseAction).toEqual({
+      id: "pause",
       label: "Pause",
       enabled: false,
       disabledReason: "Available during Defense or Intermission",
     });
     expect(model.restartAction).toEqual({
+      id: "restartGame",
       label: "Restart Game",
       enabled: true,
       disabledReason: null,
@@ -150,12 +153,60 @@ describe("createUiViewModel", () => {
         affordable: false,
         maximumLevel: false,
         action: {
+          id: "upgradeTower",
           label: "Upgrade Tower",
           enabled: false,
           disabledReason: "Not Affordable: requires 150 Currency",
         },
       },
     });
+  });
+
+  it("exposes immutable enumerable semantic action IDs independently from labels", () => {
+    const preparation = createUiViewModel({
+      game: createView(),
+      content: gameContent,
+      selectedBuildPadId: "B1",
+      pauseStatus: "active",
+      actionCapabilities: createApplicationActionCapabilities("preparation", "active"),
+    });
+    const intermission = createUiViewModel({
+      game: createView({
+        status: "intermission",
+        wave: { elapsedTicks: 0, nextEntryIndex: 0, intermissionTicksRemaining: 240 },
+      }),
+      content: gameContent,
+      selectedBuildPadId: "B1",
+      pauseStatus: "active",
+      actionCapabilities: createApplicationActionCapabilities("intermission", "active"),
+    });
+    const paused = createUiViewModel({
+      game: createView({ status: "defense" }),
+      content: gameContent,
+      selectedBuildPadId: "B1",
+      pauseStatus: "paused",
+      actionCapabilities: createApplicationActionCapabilities("defense", "paused"),
+    });
+    const build = preparation.selectedBuildPad;
+    expect(build?.kind).toBe("empty");
+    if (build?.kind !== "empty") return;
+    const firstBuildOption = build.buildOptions[0];
+    expect(firstBuildOption).toBeDefined();
+    if (firstBuildOption === undefined) return;
+    expect({ ...firstBuildOption.action }).toMatchObject({ id: "buildTower" });
+    expect(Object.keys(firstBuildOption.action)).toContain("id");
+    expect(preparation.waveAction).toMatchObject({ id: "startWave" });
+    expect(intermission.waveAction).toMatchObject({ id: "startNextWave" });
+    expect(preparation.pauseAction).toMatchObject({ id: "pause" });
+    expect(paused.pauseAction).toMatchObject({ id: "resume" });
+    expect(preparation.restartAction).toMatchObject({ id: "restartGame" });
+    expect(paused.overlay).toEqual({
+      title: "Pause",
+      primaryAction: paused.pauseAction,
+      restartAction: paused.restartAction,
+    });
+    expect(Object.keys(paused.overlay ?? {})).toEqual(["title", "primaryAction", "restartAction"]);
+    expect(Object.isFrozen(paused.overlay?.restartAction)).toBe(true);
   });
 
   it("shows Max level for a level 3 Tower regardless of Currency", () => {
@@ -396,14 +447,16 @@ describe("createUiViewModel", () => {
         actionCapabilities: createApplicationActionCapabilities(status, pauseStatus),
       });
 
-      expect(model.waveAction).toEqual(waveAction);
-      expect(model.pauseAction).toEqual(pauseAction);
-      expect(model.restartAction).toEqual({
+      if (waveAction === null) expect(model.waveAction).toBeNull();
+      else expect(model.waveAction).toMatchObject(waveAction);
+      expect(model.pauseAction).toMatchObject(pauseAction);
+      expect(model.restartAction).toMatchObject({
         label: "Restart Game",
         enabled: true,
         disabledReason: null,
       });
-      expect(model.overlay).toEqual(overlay);
+      if (overlay === null) expect(model.overlay).toBeNull();
+      else expect(model.overlay).toMatchObject(overlay);
       expect(model.buildPads[0]).toMatchObject({
         enabled: buildDisabledReason === null,
         disabledReason: buildDisabledReason,

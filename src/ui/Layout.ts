@@ -7,6 +7,14 @@ export const MINIMUM_VIEWPORT = Object.freeze({ width: 1280, height: 720 });
 export const APP_SHELL_CLASS = "td-app-shell";
 export const PLAYFIELD_CLASS = "td-playfield";
 export const CONTROL_PANEL_CLASS = "td-ui";
+export const LAYOUT_CUSTOM_PROPERTIES = Object.freeze({
+  playfieldWidth: "--td-playfield-width",
+  playfieldHeight: "--td-playfield-height",
+  controlPanelWidth: "--td-control-panel-width",
+  shellGap: "--td-shell-gap",
+  minimumViewportWidth: "--td-minimum-viewport-width",
+  minimumViewportHeight: "--td-minimum-viewport-height",
+});
 
 export interface LayoutRectangle {
   readonly left: number;
@@ -37,12 +45,40 @@ const overlaps = (left: LayoutRectangle, right: LayoutRectangle): boolean =>
 export const verifyAppShellLayout = (measurement: AppShellLayoutMeasurement): boolean =>
   measurement.viewport.width >= MINIMUM_VIEWPORT.width &&
   measurement.viewport.height >= MINIMUM_VIEWPORT.height &&
-  measurement.playfield.width >= PLAYFIELD_WIDTH &&
-  measurement.playfield.height >= PLAYFIELD_HEIGHT &&
+  measurement.playfield.width === PLAYFIELD_WIDTH &&
+  measurement.playfield.height === PLAYFIELD_HEIGHT &&
+  measurement.controlPanel.width >= CONTROL_PANEL_WIDTH &&
   inside(measurement.playfield, measurement.viewport) &&
   inside(measurement.controlPanel, measurement.viewport) &&
-  !overlaps(measurement.playfield, measurement.controlPanel) &&
-  measurement.requiredControls.every((control) => inside(control, measurement.controlPanel));
+  horizontallySeparated(measurement.playfield, measurement.controlPanel) &&
+  measurement.requiredControls.every(
+    (control) =>
+      inside(control, measurement.controlPanel) &&
+      inside(control, measurement.viewport) &&
+      !overlaps(control, measurement.playfield),
+  ) &&
+  measurement.requiredControls.every((control, index, controls) =>
+    controls.slice(index + 1).every((other) => !overlaps(control, other)),
+  );
+
+const horizontallySeparated = (left: LayoutRectangle, right: LayoutRectangle): boolean =>
+  left.left + left.width + SHELL_GAP <= right.left ||
+  right.left + right.width + SHELL_GAP <= left.left;
+
+export const applyAppShellLayout = (shell: HTMLElement): void => {
+  shell.style.setProperty(LAYOUT_CUSTOM_PROPERTIES.playfieldWidth, `${PLAYFIELD_WIDTH}px`);
+  shell.style.setProperty(LAYOUT_CUSTOM_PROPERTIES.playfieldHeight, `${PLAYFIELD_HEIGHT}px`);
+  shell.style.setProperty(LAYOUT_CUSTOM_PROPERTIES.controlPanelWidth, `${CONTROL_PANEL_WIDTH}px`);
+  shell.style.setProperty(LAYOUT_CUSTOM_PROPERTIES.shellGap, `${SHELL_GAP}px`);
+  shell.style.setProperty(
+    LAYOUT_CUSTOM_PROPERTIES.minimumViewportWidth,
+    `${MINIMUM_VIEWPORT.width}px`,
+  );
+  shell.style.setProperty(
+    LAYOUT_CUSTOM_PROPERTIES.minimumViewportHeight,
+    `${MINIMUM_VIEWPORT.height}px`,
+  );
+};
 
 export const measureAppShellLayout = (
   shell: HTMLElement,

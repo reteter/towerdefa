@@ -9,7 +9,13 @@ import {
   type GameApp,
 } from "../../src/app/ports.ts";
 import { gameContent } from "../../src/content/gameContent.ts";
-import { createGame, createGameView, type GameState } from "../../src/simulation/public.ts";
+import {
+  createGame,
+  createGameView,
+  type GameEvent,
+  type GameState,
+  type GameView,
+} from "../../src/simulation/public.ts";
 import { DomUi } from "../../src/ui/DomUi.ts";
 import { createUiViewModel } from "../../src/ui/UiViewModel.ts";
 
@@ -24,12 +30,22 @@ const snapshot = (
     ...overrides,
     wave: { ...initial.wave, ...overrides.wave },
   };
-  return {
+  const futureSnapshotFields: {
+    readonly recentEvents: readonly GameEvent[];
+    readonly previousGame: GameView | null;
+  } = {
+    recentEvents: [],
+    previousGame: null,
+  };
+  const result = {
     game: createGameView(state, gameContent),
+    ...futureSnapshotFields,
     pauseStatus,
     selectedBuildPadId,
     actionCapabilities: createApplicationActionCapabilities(state.status, pauseStatus),
   };
+  const compatible: ApplicationSnapshot = result;
+  return compatible;
 };
 
 class FakeApp implements GameApp {
@@ -142,5 +158,40 @@ describe("DOM UI", () => {
     ui.dispose();
     app.update(snapshot({ status: "defeat" }));
     expect(document.body.children).toHaveLength(0);
+  });
+
+  it("makes external playfield elements inert while a modal is active and restores focus and attributes", () => {
+    const playfield = document.createElement("section");
+    const canvas = document.createElement("canvas");
+    canvas.tabIndex = 0;
+    canvas.setAttribute("aria-hidden", "false");
+    playfield.append(canvas);
+    const mount = document.createElement("div");
+    document.body.append(playfield, mount);
+    const app = new FakeApp(snapshot());
+    const ui = new DomUi({ mount, app, toViewModel: model, modalBackground: [playfield, canvas] });
+    canvas.focus();
+    app.update(snapshot({ status: "defense" }, "B1", "paused"));
+    expect(document.activeElement).toBe(
+      document.querySelector<HTMLButtonElement>(".td-overlay [data-action='primary']"),
+    );
+    for (const background of [
+      playfield,
+      canvas,
+      document.querySelector(".td-hud"),
+      document.querySelector(".td-build-panel"),
+    ]) {
+      expect(background?.getAttribute("inert")).toBe("");
+      expect(background?.getAttribute("aria-hidden")).toBe("true");
+    }
+    app.update(snapshot());
+    expect(document.activeElement).toBe(canvas);
+    expect(playfield.hasAttribute("inert")).toBe(false);
+    expect(canvas.getAttribute("aria-hidden")).toBe("false");
+    canvas.focus();
+    app.update(snapshot({ status: "defense" }, "B1", "paused"));
+    ui.dispose();
+    expect(document.activeElement).toBe(canvas);
+    expect(canvas.getAttribute("aria-hidden")).toBe("false");
   });
 });

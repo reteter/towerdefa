@@ -149,18 +149,7 @@ const action = (
   label: string,
   enabled: boolean,
   disabledReason: string | null,
-): UiActionViewModel =>
-  Object.freeze(
-    Object.defineProperty(
-      {
-        label,
-        enabled,
-        disabledReason,
-      },
-      "id",
-      { value: id },
-    ),
-  ) as UiActionViewModel;
+): UiActionViewModel => Object.freeze({ id, label, enabled, disabledReason });
 
 const getCommandDisabledReason = (capability: CommandCapability): string | null => {
   if (capability.enabled) {
@@ -339,27 +328,15 @@ const createOverlay = (
   restartAction: UiActionViewModel,
 ): OverlayViewModel | null => {
   if (pauseStatus === "paused") {
-    return Object.freeze(
-      Object.defineProperties(
-        { title: "Pause" },
-        {
-          primaryAction: { value: pauseAction },
-          restartAction: { value: restartAction },
-        },
-      ),
-    ) as OverlayViewModel;
+    return Object.freeze({ title: "Pause", primaryAction: pauseAction, restartAction });
   }
 
   if (status === "victory" || status === "defeat") {
-    return Object.freeze(
-      Object.defineProperties(
-        { title: status === "victory" ? "Victory" : "Defeat" },
-        {
-          primaryAction: { value: null },
-          restartAction: { value: restartAction },
-        },
-      ),
-    ) as OverlayViewModel;
+    return Object.freeze({
+      title: status === "victory" ? "Victory" : "Defeat",
+      primaryAction: null,
+      restartAction,
+    });
   }
 
   return null;
