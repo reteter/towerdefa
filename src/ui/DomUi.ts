@@ -1,8 +1,8 @@
-import type { AppIntent, ApplicationSnapshot, GameApp, Unsubscribe } from "../app/ports.ts";
+import type { ApplicationSnapshot, GameApp, Unsubscribe } from "../app/ports.ts";
 import { BuildPanel } from "./BuildPanel.ts";
 import { Hud } from "./Hud.ts";
 import { Overlay } from "./Overlay.ts";
-import type { UiViewModel } from "./UiViewModel.ts";
+import type { UiActionId, UiViewModel } from "./UiViewModel.ts";
 
 export interface DomUiOptions {
   readonly mount: HTMLElement;
@@ -30,9 +30,9 @@ export class DomUi {
     this.element.className = "td-ui";
     this.element.setAttribute("aria-label", "Tower Defence controls");
     this.hud = new Hud({
-      onWave: () => this.dispatchWave(),
-      onPause: () => this.dispatchPause(),
-      onRestart: () => this.app.dispatch({ type: "restartGame" }),
+      onWave: () => this.dispatchAction(this.currentModel().waveAction?.id),
+      onPause: () => this.dispatchAction(this.currentModel().pauseAction.id),
+      onRestart: () => this.dispatchAction(this.currentModel().restartAction.id),
     });
     this.buildPanel = new BuildPanel({
       onSelectPad: (padId) => this.app.dispatch({ type: "selectBuildPad", padId }),
@@ -41,8 +41,8 @@ export class DomUi {
       onUpgrade: (towerId) => this.app.dispatch({ type: "upgradeTower", towerId }),
     });
     this.overlay = new Overlay({
-      onResume: () => this.app.dispatch({ type: "resume" }),
-      onRestart: () => this.app.dispatch({ type: "restartGame" }),
+      onAction: (action) => this.dispatchAction(action),
+      background: [this.hud.element, this.buildPanel.element],
     });
     this.element.append(this.hud.element, this.buildPanel.element, this.overlay.element);
     options.mount.replaceChildren(this.element);
@@ -54,6 +54,7 @@ export class DomUi {
     if (this.disposed) return;
     this.disposed = true;
     this.unsubscribe();
+    this.overlay.dispose();
     this.element.remove();
   }
 
@@ -65,14 +66,23 @@ export class DomUi {
     this.overlay.render(model);
   }
 
-  private dispatchWave(): void {
-    const action = this.toViewModel(this.app.getSnapshot()).waveAction;
-    if (action?.label === "Start Wave") this.app.dispatch({ type: "startWave" });
-    if (action?.label === "Start Next Wave") this.app.dispatch({ type: "startNextWave" });
+  private currentModel(): UiViewModel {
+    return this.toViewModel(this.app.getSnapshot());
   }
 
-  private dispatchPause(): void {
-    const action = this.toViewModel(this.app.getSnapshot()).pauseAction;
-    this.app.dispatch({ type: action.label === "Resume" ? "resume" : "pause" } satisfies AppIntent);
+  private dispatchAction(action: UiActionId | undefined): void {
+    switch (action) {
+      case "startWave":
+      case "startNextWave":
+      case "pause":
+      case "resume":
+      case "restartGame":
+        this.app.dispatch({ type: action });
+        return;
+      case "buildTower":
+      case "upgradeTower":
+      case undefined:
+        return;
+    }
   }
 }

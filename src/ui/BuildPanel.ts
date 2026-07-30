@@ -9,7 +9,7 @@ export interface BuildPanelActions {
 
 const actionMarkup = (action: UiActionViewModel, key: string): string => {
   const reason = action.disabledReason;
-  return `<div class="td-action"><button type="button" data-action="${key}" ${action.enabled ? "" : "disabled"} aria-describedby="${key}-reason">${action.label}</button><p class="td-reason" id="${key}-reason" ${reason === null ? "hidden" : ""}>${reason ?? ""}</p></div>`;
+  return `<div class="td-action"><button type="button" data-action="${key}" data-action-id="${action.id}" ${action.enabled ? "" : "disabled"} aria-describedby="${key}-reason">${action.label}</button><p class="td-reason" id="${key}-reason" ${reason === null ? "hidden" : ""}>${reason ?? ""}</p></div>`;
 };
 
 export class BuildPanel {
@@ -105,12 +105,13 @@ export class BuildPanel {
   private handleDetailClick = (event: Event): void => {
     const button = (event.target as Element).closest<HTMLButtonElement>("button[data-action]");
     if (button === null || button.disabled) return;
-    const selected = button.dataset["action"];
+    const actionId = button.dataset["actionId"];
     const padId =
       this.padList.querySelector<HTMLButtonElement>("[aria-pressed='true']")?.dataset["padId"];
-    if (selected?.startsWith("build-") && padId !== undefined) {
-      this.actions.onBuild(padId, selected.slice(6));
-    } else if (selected === "upgrade") {
+    if (actionId === "buildTower" && padId !== undefined) {
+      const towerTypeId = button.dataset["action"]?.replace("build-", "");
+      if (towerTypeId !== undefined) this.actions.onBuild(padId, towerTypeId);
+    } else if (actionId === "upgradeTower") {
       const id = Number(this.details.dataset["towerId"]);
       if (Number.isInteger(id)) this.actions.onUpgrade(id);
     }

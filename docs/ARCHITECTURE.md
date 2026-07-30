@@ -289,6 +289,8 @@ Canvas 2D renders geometric placeholders:
 
 DOM renders every actionable control, HUD value, status, and overlay. Every Build Pad has a keyboard-reachable semantic control synchronized with Canvas selection, so Canvas is never the only interaction surface. Pointer hit-testing transforms screen coordinates to logical map coordinates, then resolves stable pad/tower IDs before producing the same selection intent. The entire core loop is operable with keyboard input alone. Layout and viewport transforms must preserve complete playfield usability and access to every required control at 1280 × 720 CSS pixels.
 
+The browser composition uses the UI-owned `td-app-shell`, `td-playfield`, and `td-ui` classes. The shell reserves a 960 × 540 Canvas presentation area and a 304-pixel control panel at the 1280 × 720 minimum viewport. `src/ui/Layout.ts` provides the corresponding measurement contract for composition and tests; rendering owns only Canvas contents.
+
 ## 10. Test seams
 
 The architecture deliberately provides:

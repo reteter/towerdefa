@@ -1,11 +1,32 @@
+.td-app-shell {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: 960px 304px;
+  min-height: 720px;
+  min-width: 1280px;
+}
+
+.td-playfield {
+  align-self: start;
+  height: 540px;
+  position: relative;
+  width: 960px;
+}
+
+.td-playfield canvas {
+  display: block;
+  height: 540px;
+  width: 960px;
+}
+
 .td-ui {
   box-sizing: border-box;
   display: grid;
   gap: 16px;
-  max-height: 720px;
-  min-width: 300px;
-  overflow: auto;
-  padding: 16px;
+  height: 720px;
+  min-width: 304px;
+  overflow: visible;
+  padding: 8px;
 }
 
 .td-hud,

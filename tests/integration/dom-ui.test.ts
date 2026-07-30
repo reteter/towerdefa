@@ -113,7 +113,11 @@ describe("DOM UI", () => {
     expect(build?.disabled).toBe(true);
     expect(document.body.textContent).toContain("Unavailable during Pause");
     expect(document.querySelector(".td-overlay")?.textContent).toContain("Pause");
-    document.querySelector<HTMLButtonElement>(".td-overlay [data-action='resume']")?.click();
+    expect(document.activeElement).toBe(
+      document.querySelector<HTMLButtonElement>(".td-overlay [data-action='primary']"),
+    );
+    expect(document.querySelector(".td-hud")?.hasAttribute("inert")).toBe(true);
+    document.querySelector<HTMLButtonElement>(".td-overlay [data-action='primary']")?.click();
     document.querySelector<HTMLButtonElement>(".td-overlay [data-action='restart']")?.click();
     expect(app.intents).toEqual([{ type: "resume" }, { type: "restartGame" }]);
   });
@@ -121,11 +125,20 @@ describe("DOM UI", () => {
   it("updates terminal overlays and removes its subscription when disposed", () => {
     const app = new FakeApp(snapshot());
     const ui = new DomUi({ mount: document.body, app, toViewModel: model });
+    const previousFocus = document.querySelector<HTMLButtonElement>("button[data-action='wave']");
+    previousFocus?.focus();
     app.update(snapshot({ status: "victory" }));
     expect(document.querySelector(".td-overlay")?.textContent).toContain("Victory");
+    expect(document.querySelector("[role='dialog']")?.getAttribute("aria-modal")).toBe("true");
+    expect(document.activeElement).toBe(
+      document.querySelector<HTMLButtonElement>(".td-overlay [data-action='restart']"),
+    );
     expect(
       document.querySelector<HTMLButtonElement>(".td-overlay [data-action='restart']")?.disabled,
     ).toBe(false);
+    app.update(snapshot());
+    expect(document.activeElement).toBe(previousFocus);
+    expect(document.querySelector(".td-hud")?.hasAttribute("inert")).toBe(false);
     ui.dispose();
     app.update(snapshot({ status: "defeat" }));
     expect(document.body.children).toHaveLength(0);
